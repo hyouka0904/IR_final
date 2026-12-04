@@ -2,6 +2,31 @@
 
 本文件以[課程提案](proposal.md)為範圍，整理現有實驗與待補的指標、IVF-PQ 調校和失敗分析。現有 4 萬規模結果見 [summary.csv](../results/summary.csv)，外部基準見 [ROxford／RParis 結果](../results/roxford/summary.csv)。
 
+## 先做什麼
+
+1. **今天先做表 A–E。** 從 repo 根目錄開啟 `results/summary.csv`，匯入 Excel 或 Google 試算表，分隔符號選逗號。外部基準另外匯入 `results/roxford/summary.csv`。這些是已有結果，做表和圖可以直接開始。
+2. **只有缺資料或需要重現時才重跑。** 下方指令從 repo 根目錄執行。評估會更新 `summary.csv` 中相同 `task + config` 的列，其他列保留。跑不同規模前先備份 results，並分開保存，不要混用兩個規模的數字。
+3. **隊友交付後再做表 F–G。** 這兩項使用新版指標、IVF-PQ 掃描和困難查詢診斷，先保留欄位。
+
+## 重跑前準備
+
+在已裝好專案依賴的環境檢查資料。已有符合本次資料規模的圖庫、向量、標籤和索引時，直接執行各實驗的評估指令。
+
+```bash
+python scripts/01_download.py --check-only
+python scripts/check_data.py
+```
+
+在新環境或缺快取時，按順序準備以下項目。完整圖庫下載與嵌入耗時，先確認你需要重跑的資料集。
+
+```bash
+python scripts/01_download.py
+python scripts/02_embed.py --models clip siglip dinov2 phash
+python scripts/03_tag.py
+python scripts/04_build_index.py --index flat cluster ivfpq hnsw
+python scripts/check_data.py
+```
+
 ## 1. 資料與共同設定
 
 | 查詢集 | 查詢與相關性 |
@@ -40,3 +65,92 @@
 ## 5. 報告產出
 
 準備任務品質表、消融與編輯類型比較表、索引速度與容量表、IVF-PQ 調校前後對照，以及失敗案例圖。每張表註明資料集、樣本數及結果版本。調校掃描、逐題特徵、類別表及探針結果以 CSV 保存；含縮圖的診斷 HTML 作為整理案例的依據。數字以實際執行輸出為準。
+
+## A. 四種表示的搜尋品質
+
+```bash
+python scripts/05_evaluate.py --tasks semantic similar --configs clip siglip dinov2 phash
+```
+
+**填表。** 以 `config` 為列。從 `task=semantic` 抄 `ndcg@10`、`map`，從 `task=similar` 抄 `recall@1`、`recall@10`、`mrr`。表註加上各任務的 `n_queries`、`n_skipped`。
+
+| 表示 | 語意 nDCG@10 | 語意 mAP | 相似 Recall@1 | 相似 Recall@10 | 相似 MRR |
+|---|---:|---:|---:|---:|---:|
+| CLIP（現有 CSV 範例） | 0.6786 | 0.0365 | 從 similar / clip 取值 | 同左 | 同左 |
+| SigLIP、DINOv2、pHash（各一列） |  |  |  |  |  |
+
+**作圖與觀察。** 分成兩張長條圖，X 軸是模型，Y 軸分別是 nDCG@10 與 Recall@1。各自找最高模型，再看兩任務的名次是否互換。語意 mAP 受前 100 名截斷和相關圖數影響，解讀排名前段時搭配 nDCG@10。
+
+## B. 標籤、融合與重排
+
+```bash
+python scripts/05_evaluate.py --tasks semantic --configs clip tags fusion fusion+aqe fusion+rocchio fusion+mmr tags_nococo fusion_nococo
+```
+
+**填表。** 篩 `task=semantic`。每個 `config` 一列，欄位填 `ndcg@10`、`map`、`coverage@10`、`embed_ms`、`search_ms`、`rerank_ms`。算「相對基線的 nDCG 差值」時，融合減 CLIP 或 BM25，重排則減 `fusion`。
+
+**作圖與觀察。** 用橫向長條圖畫各設定的 nDCG@10，另列重排時間。找出最高分的設定，寫出它相對基線的分數變化與額外時間。比較 `tags` 和 `tags_nococo` 時，記得其他詞表仍含部分 COCO 類別名稱。
+
+## C. 編輯強健性與框選意圖
+
+```bash
+python scripts/05_evaluate.py --tasks similar --configs dinov2 phash
+python scripts/05_evaluate.py --tasks box box_full --configs clip fusion clip+mmr fusion+mmr
+```
+
+**填表與作圖。**
+
+- 編輯表篩 `task=similar`，以 crop、rotation、color、jpeg、blur 為列，分別從 DINOv2、pHash 抄 `recall@1_<類型>`、`recall@10_<類型>`。用分組長條圖畫各類型的 Recall@1。找出差距最大的一類，再看 Recall@10 是否縮小差距。若縮小，代表原圖較常進候選，但排不到第一。
+- 框選表按 `config` 將 `box` 與 `box_full` 配成一列，填兩個 nDCG@10 和「框選減完整圖」的差。作圖時 X 軸為設定、兩根柱代表有無框選。先核對兩組 `n_queries`，再比較框選的影響，以及 MMR 是否改變這個差距。
+
+## D. 索引速度、空間與品質
+
+```bash
+python scripts/05_evaluate.py --tasks semantic --configs clip clip@cluster clip@ivfpq clip@hnsw siglip siglip@cluster siglip@ivfpq siglip@hnsw
+python scripts/05_evaluate.py --tasks similar --configs dinov2 dinov2@cluster dinov2@ivfpq dinov2@hnsw
+```
+
+**填表。** 每個模型做一小表，四種索引各一列。抄 `index`、`index_mb`、`search_ms`、`recall_loss@10`，再加語意的 `ndcg@10` 或相似的 `recall@10`。若要算搜尋加速倍率，用同模型 Flat 的 `search_ms` 除以該列 `search_ms`。
+
+**作圖與觀察。** 每個模型畫一張散點圖，X 軸為搜尋中位數（ms），Y 軸為 `recall_loss@10`，點標註索引和 MB。左下代表搜尋快且較接近 Flat 的結果。寫出各索引比 Flat 快多少、節省多少 MB、少找回多少 Flat 的前十結果，再看任務品質是否也有下降。兩種 recall 的意義不同，與 Flat 重合率不等於原圖命中率。
+
+## E. 同場景與外部基準
+
+```bash
+python scripts/05_evaluate.py --tasks holidays --configs clip siglip dinov2 phash
+python scripts/01_download.py --with-roxford
+python scripts/08_roxford.py --models clip siglip dinov2 phash
+```
+
+**填表。** Holidays 用主 summary 中 `task=holidays` 的 `map`、`recall@1`、`recall@10`、`mrr`。外部基準改用 `results/roxford/summary.csv`，按 `dataset + model` 抄 `E_mAP`、`M_mAP`、`H_mAP`，這份 CSV 已是百分數（如 43.69 就是 43.69%）。
+
+**作圖與觀察。** ROxford、RParis 各一張分組長條圖，X 軸為模型、各組為 Easy／Medium／Hard。比較同一模型從 Easy 到 Hard 的降幅，再看兩個資料集的最佳模型是否一致。Holidays 使用不同相關性協定，結果另列表。
+
+## F. 新指標與 IVF-PQ 調校（隊友交付後）
+
+目前 `main` 的 `05_evaluate.py` 尚無 `--rescore`。等新版本合併，先用 `python scripts/05_evaluate.py --help` 確認選項，再依交付版本的說明補算。已有新版 CSV 時，直接在 A、B、C 的語意類表加 `map@100_capped` 和 `p@10`。
+
+**填表。** 用隊友交付的 `results/ann_tuning/ivfpq_sweep.csv` 逐模型找出最終選定設定。每模型列「原始 IVF-PQ／新 IVF-PQ／同批 Flat」，填 `m`、`nprobe`、是否 refine、前十漏找比例、搜尋中位數與 p95、索引 MB、建置時間。p95 和建置時間從掃描取值，缺值留空。原始與新設定優先用同批掃描數字；報告另外引用舊版正式結果時標清版本。新索引需要重現時，先確認已套用選定參數，再跑：
+
+```bash
+python scripts/04_build_index.py --index ivfpq
+python scripts/05_evaluate.py --tasks semantic --configs clip@ivfpq siglip@ivfpq
+python scripts/05_evaluate.py --tasks similar --configs dinov2@ivfpq
+```
+
+**作圖與觀察。** 延用 D 的散點圖，加入各組掃描參數，畫出 10% 漏找線並標註 Flat 的搜尋時間。檢查所選點是否同時達標、用了多少空間，以及 refine 的成本。
+
+## G. 失敗案例與手機照片
+
+目前可以用 B 重跑後的 `results/per_query/semantic_fusion.csv` 找初步案例。新版診斷交付後改用 capped AP，並使用 `results/diagnosis/` 的特徵、類別、探針結果與 HTML。診斷 CLI 尚未出現在目前的 `main`。
+
+**填表與作圖。** 用 `qid` 對上圖片和逐題分數。第一張表每列一項特徵，比較最差 50 題與全體的中位數或比例，兩組都填樣本數。第二張表每類一列，填原始 COCO 查詢和探針各自的樣本數、平均 capped AP、nDCG@10。案例圖選 2–3 題，放查詢圖、前十結果、相關性標記和一句觀察。若單物件探針分數較高，寫成對構圖或物件大小可能有影響的證據。
+
+**若要做手機評分。** 將圖片放入 `data/phone/` 後執行第一行，由兩位評分者完成 `results/phone/judgments.csv` 再執行其餘三行。從 `results/phone/kappa.json` 取評分一致性，從主 summary 中 `task=phone` 取各方法的 nDCG@10。
+
+```bash
+python scripts/07_judging.py pool
+python scripts/07_judging.py kappa
+python scripts/07_judging.py qrels
+python scripts/05_evaluate.py --tasks phone
+```
