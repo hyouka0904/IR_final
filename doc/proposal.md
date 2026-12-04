@@ -1,6 +1,6 @@
 # Zero-Shot Image-to-Image Search Engine
 
-(Transcribed from `team27_proposal.pdf`.)
+(Transcribed from [team27_proposal.pdf](team27_proposal.pdf).)
 
 ## Introduction
 
