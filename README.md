@@ -1,6 +1,6 @@
 # Zero-Shot Image-to-Image Search
 
-**English** | [繁體中文](README.zh-TW.md)
+**English** | [繁體中文](doc/README.zh-TW.md) | [Report](report.md)
 
 An image-to-image search engine built for an Information Retrieval course final project. You upload any photo you took yourself, and the system returns a ranked list from a gallery of about 40,000 everyday photos. It supports two tasks over the same gallery:
 

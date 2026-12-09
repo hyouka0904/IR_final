@@ -1,6 +1,6 @@
 # Zero-Shot 以圖搜圖引擎
 
-[English](README.md) | **繁體中文**
+[English](../README.md) | **繁體中文** | [期末報告](../report.md)
 
 這是資訊檢索課程的期末專題：一個純以圖搜圖的引擎。使用者上傳任意一張自己拍的照片，系統從約 4 萬張日常照片的圖庫中回傳排序結果。同一個圖庫支援兩種任務：
 
@@ -9,7 +9,7 @@
 
 系統不訓練、不 fine-tune 任何模型，所有元件都是預訓練的，任何照片都能直接查詢（zero-shot）。
 
-> **狀態：** 所有元件都已實作（2026 年 11 月）：CLIP、SigLIP、DINOv2、pHash；FAISS Flat、HW2 cluster pruning、IVF-PQ、HNSW；CLIP zero-shot 標籤建成 HW1 格式的倒排索引並用 HW2 的 BM25 計分、RRF 融合；alpha-QE、Rocchio、MMR；合成編輯、INRIA Holidays、框選查詢、手機照片人工標註與 Cohen's kappa、ROxford／RParis 補充實驗；Gradio demo、照片配對檢查、資料完整性檢查，以及在 Windows 與 Linux 上跑的 CI。[4 萬張圖庫的完整評估](results/summary.csv)與 [ROxford／RParis 補充評估](results/roxford/summary.csv)已完成。手機照片的人工標註仍待進行（見「時程」）。
+> **狀態：** 所有元件都已實作（2026 年 11 月）：CLIP、SigLIP、DINOv2、pHash；FAISS Flat、HW2 cluster pruning、IVF-PQ、HNSW；CLIP zero-shot 標籤建成 HW1 格式的倒排索引並用 HW2 的 BM25 計分、RRF 融合；alpha-QE、Rocchio、MMR；合成編輯、INRIA Holidays、框選查詢、手機照片人工標註與 Cohen's kappa、ROxford／RParis 補充實驗；Gradio demo、照片配對檢查、資料完整性檢查，以及在 Windows 與 Linux 上跑的 CI。[4 萬張圖庫的完整評估](../results/summary.csv)與 [ROxford／RParis 補充評估](../results/roxford/summary.csv)已完成。手機照片的人工標註仍待進行（見「時程」）。
 
 ## 目錄
 
