@@ -14,6 +14,8 @@ sources:                   # download URLs; point one at a mirror if your networ
   holidays:                # INRIA Holidays (FTP; some networks block it)
     - ftp://ftp.inrialpes.fr/pub/lear/douze/data/jpg1.tar.gz
     - ftp://ftp.inrialpes.fr/pub/lear/douze/data/jpg2.tar.gz
+  holidays_kaggle: vadimshabashov/inria-holidays   # HTTPS fallback when FTP fails (same 1,491 images)
+  kaggle_api: https://api.kaggle.com               # no Kaggle account needed
   revisited:               # the archives revisitop's download.py uses
     roxford5k: [https://www.robots.ox.ac.uk/~vgg/data/oxbuildings/oxbuild_images-v1.tgz]
     rparis6k: [https://www.robots.ox.ac.uk/~vgg/data/parisbuildings/paris_1-v1.tgz,
@@ -88,15 +90,29 @@ index:                     # scripts/04_build_index.py --index flat cluster ivfp
     leaders: null          # null = round(sqrt(N)) random leaders
     b1: 1                  # each vector joins its b1 nearest leaders
     b2: 4                  # a query scans the followers of its b2 nearest leaders
-  ivfpq:
+  ivfpq:                   # chosen from results/ann_tuning/ivfpq_sweep.csv (scripts/tune_ivfpq.py):
+                           # PQ alone loses 24-52% of the top 10 at any nprobe; refine k 2 brings
+                           # it under 5% for clip, siglip and dinov2. ~0.13 ms is the raw FAISS sweep
+                           # timing; 05's end-to-end search_ms is ~0.4 ms (flat: 4-9 ms there)
     nlist: null            # null = round(sqrt(N))
     m: 32                  # sub-quantizers; divides 384 (DINOv2-S), 512 (CLIP B/32), 768 (SigLIP B/16)
     nbits: 8
     nprobe: 8
+    refine_k_factor: 2     # rerank k*factor PQ candidates with exact vectors; null = off
+                           # (stores the full vectors too: index size ~ flat + PQ codes)
+    overrides: {}          # per-representation values, e.g. siglip: {m: 64, nprobe: 32}
   hnsw:
     m: 32
     ef_construction: 200
     ef_search: 128
+
+ann_tuning:                # scripts/tune_ivfpq.py: IVF-PQ sweep -> results/ann_tuning/ivfpq_sweep.csv
+  nprobe: [8, 16, 32, 64, 128]
+  m: [32, 64]              # nbits and nlist come from index.ivfpq
+  refine_k_factor: [2, 4, 8]   # only with --refine
+  bar: 0.10                # recall_loss@10 a chosen setting must stay under
+  models: {clip: semantic, siglip: semantic, dinov2: similar}   # model: query set
+  out: results/ann_tuning/ivfpq_sweep.csv
 
 rerank:                    # SearchRequest.rerank; works on clip / siglip / dinov2 / fusion*
   aqe:                     # alpha-QE: q' = norm(q + sum_{i<n} max(s_i, 0)^alpha x_i)
@@ -113,6 +129,7 @@ rerank:                    # SearchRequest.rerank; works on clip / siglip / dino
 
 eval:
   semantic_binary_threshold: 0.5   # gain >= this counts as relevant for mAP
+  capped_ap_k: 100                 # capped AP = top K / min(R, K); not trec_eval's map (divides by R even with -M K); needs eval_depth >= K
   # scripts/05_evaluate.py --experiments: the planned experiments beyond the cross table
   # (label = representation[@index][+reranker...], see src/evaluate.py)
   experiments:
@@ -161,7 +178,7 @@ roxford:                   # scripts/08_roxford.py: supplementary ROxford5k / RP
 demo:                      # app/app.py (Gradio)
   host: 127.0.0.1
   port: 7860
-  hard_queries: 20         # lowest-AP semantic queries listed in the panel
+  hard_queries: 20         # lowest-AP@100 (capped) semantic queries listed in the panel
 
 pairs:                     # same-subject photo pairs (scripts/06_pairs.py)
   dir: data/pairs          # <name>/gallery.<ext> + <name>/query.<ext>
@@ -173,3 +190,83 @@ pairs:                     # same-subject photo pairs (scripts/06_pairs.py)
     hue_shift: 0.08
     saturation: 1.5
     jpeg_quality: 20
+
+diagnosis:                 # scripts/diagnose.py: why are some semantic queries hard?
+  dir: results/diagnosis
+  representation: fusion   # the configuration under diagnosis
+  cross_check: [clip, siglip, dinov2]   # hard_for_<rep>: also in that rep's bottom n_hard
+  n_hard: 50               # the hardest queries compared with the rest
+  probe_dir: data/diagnosis  # probe photos + manifest.json (queries only, never in the gallery)
+  commons_api: https://commons.wikimedia.org/w/api.php
+  width: 960               # probe thumbnail width (a standard Wikimedia size; originals get rate limited)
+  probes:                  # hand-picked Commons photos (one clear instance, little else); queries only
+    - coco: 17
+      name: cat
+      commons: ["Category:Quality images of cats"]
+      titles:
+        - "File:20160729 - Stray cat - Mandalay Hill - Mandalay, Myanmar - 5862.jpg"
+        - "File:Cat in Piran, Slovenia, 20240504 1600 8594.jpg"
+        - "File:CatWithOcularProsthetic.jpeg"
+        - "File:Chartreux-cat-edouard-marie.jpg"
+        - "File:Colossus the Cat 2.JPG"
+        - "File:Gato (2) REFON.jpg"
+        - "File:Gatta randagia Livorno.JPG"
+        - "File:Golden tabby and white kitten n01.jpg"
+        - "File:Kittyply edit1.jpg"
+        - "File:Бишкек, кот в траве на Элебесова.jpg"
+    - coco: 21
+      name: cow
+      commons: ["Category:Quality images of cattle"]
+      titles:
+        - "File:Bos taurus.003 - San Emiliano (Leon).jpg"
+        - "File:Bull feeding in Capileira, Sierra Nevada National Park (DSCF5559).jpg"
+        - "File:Close-up photograph of a calf's head looking at the viewer with pricked ears in Don Det Laos.jpg"
+        - "File:Cow along the RAVeL 5 L38 in Thimister-Clermont, Belgium (DSCF6054).jpg"
+        - "File:Cow licking her nose in Capileira, Sierra Nevada National Park (DSCF5527).jpg"
+        - "File:Flumserberg (Schweiz) -- 2011 -- 1525.jpg"
+        - "File:Jielbeaumadier veau madrid 2014.jpeg"
+        - "File:Rød dansk malkerace RDM.jpg"
+        - "File:Vaca rubia galega, Cervo, Lugo 01.JPG"
+        - "File:Vaches Parc Town Moor Newcastle Tyne 14.jpg"
+    - coco: 9
+      name: boat
+      commons: ["Category:Quality images of boats"]
+      titles:
+        - "File:2016 Prowincja Krabi, Ko Ngai (17).jpg"
+        - "File:2016 Prowincja Krabi, Łodzie w przystani Noppharat Thara (11).jpg"
+        - "File:Angelochori 03.jpg"
+        - "File:Baggerwerkzaamheden op de Langwarder Wielen (in 2018) 72.jpg"
+        - "File:Boat on Baengmagang River 01.jpg"
+        - "File:Careening of a pirogue on a beach of the Mekong under colorful sky at sunset near Don Det Laos.jpg"
+        - "File:Ko Phi Phi Don (18).jpg"
+        - "File:Phayao - Small rowing boat moored on shores of Phayao Lake Jan 2024.jpg"
+        - "File:Puerto de Setúbal, Portugal, 2012-05-11, DD 04.JPG"
+        - "File:Ton Sai Beach 12.jpg"
+    - coco: 16
+      name: bird
+      commons: ["Category:Quality images of Passer domesticus", "Category:Quality images of Turdus merula", "Category:Quality images of Parus major", "Category:Quality images of Anas platyrhynchos", "Category:Quality images of Ardea cinerea"]
+      titles:
+        - "File:House sparrow (Passer domesticus) male 2.jpg"
+        - "File:Passer domesticus - ESC Toulouse - 2012-06-13.jpg"
+        - "File:Passer of France on a beam of wood.jpg"
+        - "File:Common Blackbird.jpg"
+        - "File:Turdus merula 1294.jpg"
+        - "File:Great tit (00308).jpg"
+        - "File:Great tit - Parus major.jpg"
+        - "File:Anas platyrhynchos.001 - Burela.jpg"
+        - "File:Male duck.jpg"
+        - "File:Grey heron 2022 03 18 02.jpg"
+    - coco: 56
+      name: broccoli
+      commons: ["Category:Broccoli"]
+      titles:
+        - "File:Broccoli 3.jpg"
+        - "File:Broccoli in a firm of West Bengal 01.jpg"
+        - "File:Broccoli3.jpg"
+        - "File:BrocolisDSC2325.jpg"
+        - "File:Choux Brocoli ClJ Weber (23594884971).jpg"
+        - "File:Green Broccoli Vegetable on Brown Wooden Table.jpg"
+        - "File:Organic broccali (8078101567).jpg"
+        - "File:Purple sprouting broccoli (explored) - Flickr - conall...jpg"
+        - "File:Starr-070730-7887-Brassica oleracea var botrytis-florets-Foodland Pukalani-Maui (24595065560).jpg"
+        - "File:Brassica oleracea var. italica (2276097250).jpg"

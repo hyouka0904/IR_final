@@ -18,8 +18,6 @@ the relevance level that matches eval.semantic_binary_threshold:
 Search is timed on one CPU thread.
 """
 import argparse
-import csv
-import math
 
 import _bootstrap  # noqa: F401
 import faiss
@@ -30,38 +28,11 @@ from src.evaluate import (config_label, evaluate_box, evaluate_holidays, evaluat
                           evaluate_semantic, evaluate_similar, parse_config, per_query_sort_key,
                           write_semantic_qrels)
 from src.pipeline import REPRESENTATIONS, SearchEngine
+from src.rescore import SETS, fmt, rescore_results, update_summary, write_csv
 
-SETS = ("semantic", "box", "box_full", "similar", "holidays", "phone")
 SET_TASK = {"semantic": "semantic", "box": "semantic", "box_full": "semantic", "phone": "semantic",
             "similar": "similar", "holidays": "similar"}
 PHOTO_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
-
-
-def _write_csv(path, rows, fields=None):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fields = fields or list(dict.fromkeys(k for r in rows for k in r))
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=fields)
-        w.writeheader()
-        w.writerows(rows)
-
-
-def _update_summary(path, new_rows):
-    rows = []
-    if path.exists():
-        with open(path, newline="", encoding="utf-8") as f:
-            rows = list(csv.DictReader(f))
-    for r in rows:  # rows written before configurations existed
-        r.setdefault("config", r["representation"])
-        r["config"] = r["config"] or r["representation"]
-    keys = {(r["task"], r["config"]) for r in new_rows}
-    rows = [r for r in rows if (r["task"], r["config"]) not in keys] + new_rows
-    rows.sort(key=lambda r: (SETS.index(r["task"]) if r["task"] in SETS else 99, r["config"]))
-    _write_csv(path, rows)
-
-
-def _fmt(v):
-    return f"{v:.4f}" if isinstance(v, float) and not math.isnan(v) else str(v)
 
 
 def load_phone_qrels(path) -> dict[str, dict[int, int]]:
@@ -81,8 +52,16 @@ def main():
     ap.add_argument("--configs", nargs="+", help="explicit configurations, e.g. fusion+aqe clip@hnsw")
     ap.add_argument("--experiments", action="store_true", help="run eval.experiments from the config")
     ap.add_argument("--tasks", nargs="+", choices=SETS, help="query sets (default: all available)")
+    ap.add_argument("--rescore", action="store_true",
+                    help="fill map@K_capped and p@10 from the saved runs; runs no search")
     ap.add_argument("--similar-queries", type=int, default=cfg["data"]["similar_queries"])
     args = ap.parse_args()
+    if args.rescore:
+        gallery = read_manifest(resolve_path(cfg, "data") / "gallery.json")
+        for line in rescore_results(resolve_path(cfg, "results"), cfg,
+                                    {r["image_id"] for r in gallery}):
+            print(line)
+        return
     faiss.omp_set_num_threads(1)  # latency is measured on one CPU thread (README: Efficiency)
 
     root, results = resolve_path(cfg, "data"), resolve_path(cfg, "results")
@@ -152,16 +131,18 @@ def main():
             else:
                 summ, rows = evaluate_phone(engine, data[s], phone_qrels, gallery, rep, cfg, **kw)
             rows.sort(key=per_query_sort_key)
-            _write_csv(results / "per_query" / f"{s}_{summ['config']}.csv", rows)
-            summaries.append({k: _fmt(v) for k, v in summ.items()})
-            keys = ("ndcg@10", "map") if task == "semantic" else ("recall@1", "recall@10", "mrr")
+            write_csv(results / "per_query" / f"{s}_{summ['config']}.csv", rows)
+            summaries.append({k: fmt(v) for k, v in summ.items()})
+            k_cap = cfg["eval"]["capped_ap_k"]
+            keys = ((("ndcg@10", f"map@{k_cap}_capped", "p@10", "map") if task == "semantic"
+                     else ("recall@1", "recall@10", "mrr")))
             if s == "holidays":
                 keys = ("map",) + keys
-            print(f"{s:9s} {summ['config']:22s} " + "  ".join(f"{k}={_fmt(summ[k])}" for k in keys)
+            print(f"{s:9s} {summ['config']:22s} " + "  ".join(f"{k}={fmt(summ[k])}" for k in keys)
                   + f"  n={summ['n_queries']}  embed={summ['embed_ms']:.1f}ms "
                     f"search={summ['search_ms']:.2f}ms rerank={summ['rerank_ms']:.2f}ms"
                   + (f"  recall_loss={summ['recall_loss@10']:.3f}" if index != "flat" else ""))
-    _update_summary(results / "summary.csv", summaries)
+    update_summary(results / "summary.csv", summaries)
     print(f"wrote {results / 'summary.csv'}")
 
 

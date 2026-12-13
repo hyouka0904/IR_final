@@ -187,6 +187,25 @@ def check_revisited(cfg: dict, full: bool = False) -> list[Section]:
     return out
 
 
+def _stale_ivfpq(index, cfg: dict, rep: str) -> str:
+    """What differs between a saved IVF-PQ index and the config: sub-quantizers m, and whether
+    the exact-vector refine stage is on. nbits is not compared (the build lowers it for small
+    galleries). Empty string = matches."""
+    import faiss
+
+    from src.index import index_params
+    want = index_params(cfg, "ivfpq", rep)
+    diffs = []
+    m = faiss.downcast_index(faiss.extract_index_ivf(index.index)).pq.M
+    if want.get("m") is not None and int(want["m"]) != m:
+        diffs.append(f"m {m}, config {want['m']}")
+    refined = isinstance(index.index, faiss.IndexRefineFlat)
+    if bool(want.get("refine_k_factor")) != refined:
+        diffs.append(f"refine {'on' if refined else 'off'}, config "
+                     f"{'on' if want.get('refine_k_factor') else 'off'}")
+    return "; ".join(diffs)
+
+
 def check_cache(cfg: dict) -> list[Section]:
     """Embeddings, indexes and tag indexes must cover exactly the gallery manifest."""
     from src.index import load_index
@@ -216,11 +235,16 @@ def check_cache(cfg: dict) -> list[Section]:
                    f"rerun 02_embed.py --models {rep} and 04_build_index.py")
         for kind in INDEX_KINDS:
             if (d / kind / "meta.json").exists():
-                index = load_index(d / kind, cfg)
+                index = load_index(d / kind, cfg, rep)
                 sec.expect(sorted(index.ids.tolist()) == ids,
                            f"{kind} index: {index.ntotal} vectors"
                            + ("" if sorted(index.ids.tolist()) == ids
                               else f"; rebuild with 04_build_index.py --index {kind}"))
+                if kind == "ivfpq":
+                    stale = _stale_ivfpq(index, cfg, rep)
+                    if stale:
+                        sec.add("fail", f"ivfpq index built with other settings ({stale}); "
+                                        f"rebuild with 04_build_index.py --index ivfpq")
     for v in cfg["tags"]["variants"]:
         sec = Section(f"cache {v}")
         out.append(sec)

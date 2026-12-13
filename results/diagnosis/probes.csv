@@ -1,0 +1,201 @@
+coco,category,title,rep,ap@100_capped,p@10,ndcg@10
+17,cat,"File:20160729 - Stray cat - Mandalay Hill - Mandalay, Myanmar - 5862.jpg",fusion,0.9413588309569012,1.0,1.0
+17,cat,"File:20160729 - Stray cat - Mandalay Hill - Mandalay, Myanmar - 5862.jpg",clip,0.979594039013772,1.0,1.0
+17,cat,"File:20160729 - Stray cat - Mandalay Hill - Mandalay, Myanmar - 5862.jpg",siglip,0.9813936528900868,1.0,1.0
+17,cat,"File:20160729 - Stray cat - Mandalay Hill - Mandalay, Myanmar - 5862.jpg",dinov2,0.9628394246144635,1.0,1.0
+17,cat,"File:Cat in Piran, Slovenia, 20240504 1600 8594.jpg",fusion,0.9790142070809987,1.0,1.0
+17,cat,"File:Cat in Piran, Slovenia, 20240504 1600 8594.jpg",clip,0.9751773776895617,1.0,1.0
+17,cat,"File:Cat in Piran, Slovenia, 20240504 1600 8594.jpg",siglip,0.9748236744575622,1.0,1.0
+17,cat,"File:Cat in Piran, Slovenia, 20240504 1600 8594.jpg",dinov2,1.0,1.0,1.0
+17,cat,File:CatWithOcularProsthetic.jpeg,fusion,0.9840623469428644,1.0,1.0
+17,cat,File:CatWithOcularProsthetic.jpeg,clip,1.0,1.0,1.0
+17,cat,File:CatWithOcularProsthetic.jpeg,siglip,1.0,1.0,1.0
+17,cat,File:CatWithOcularProsthetic.jpeg,dinov2,1.0,1.0,1.0
+17,cat,File:Chartreux-cat-edouard-marie.jpg,fusion,1.0,1.0,1.0
+17,cat,File:Chartreux-cat-edouard-marie.jpg,clip,0.9897989898989898,1.0,1.0
+17,cat,File:Chartreux-cat-edouard-marie.jpg,siglip,0.9899,1.0,1.0
+17,cat,File:Chartreux-cat-edouard-marie.jpg,dinov2,0.9863117352571271,1.0,1.0
+17,cat,File:Colossus the Cat 2.JPG,fusion,0.96915833160571,1.0,1.0
+17,cat,File:Colossus the Cat 2.JPG,clip,0.9809116552129672,1.0,1.0
+17,cat,File:Colossus the Cat 2.JPG,siglip,0.9697786556785877,1.0,1.0
+17,cat,File:Colossus the Cat 2.JPG,dinov2,0.99,1.0,1.0
+17,cat,File:Gato (2) REFON.jpg,fusion,0.9697537517670197,1.0,1.0
+17,cat,File:Gato (2) REFON.jpg,clip,0.9864545923999843,1.0,1.0
+17,cat,File:Gato (2) REFON.jpg,siglip,1.0,1.0,1.0
+17,cat,File:Gato (2) REFON.jpg,dinov2,1.0,1.0,1.0
+17,cat,File:Gatta randagia Livorno.JPG,fusion,0.9706418480892265,1.0,1.0
+17,cat,File:Gatta randagia Livorno.JPG,clip,0.977397935213267,1.0,1.0
+17,cat,File:Gatta randagia Livorno.JPG,siglip,0.9708535806178165,1.0,1.0
+17,cat,File:Gatta randagia Livorno.JPG,dinov2,0.948566208385889,1.0,1.0
+17,cat,File:Golden tabby and white kitten n01.jpg,fusion,0.970695580310947,1.0,1.0
+17,cat,File:Golden tabby and white kitten n01.jpg,clip,0.9889519308520888,1.0,1.0
+17,cat,File:Golden tabby and white kitten n01.jpg,siglip,0.9133665917916909,1.0,1.0
+17,cat,File:Golden tabby and white kitten n01.jpg,dinov2,1.0,1.0,1.0
+17,cat,File:Kittyply edit1.jpg,fusion,0.9770407923561241,1.0,1.0
+17,cat,File:Kittyply edit1.jpg,clip,0.9816262110296217,1.0,1.0
+17,cat,File:Kittyply edit1.jpg,siglip,0.9715778864893708,1.0,1.0
+17,cat,File:Kittyply edit1.jpg,dinov2,0.9706463128137827,1.0,1.0
+17,cat,"File:Бишкек, кот в траве на Элебесова.jpg",fusion,0.9500659808063091,0.9,0.9305687780632227
+17,cat,"File:Бишкек, кот в траве на Элебесова.jpg",clip,0.8959000822722443,0.9,0.914856882358379
+17,cat,"File:Бишкек, кот в траве на Элебесова.jpg",siglip,0.8989174763737399,1.0,1.0
+17,cat,"File:Бишкек, кот в траве на Элебесова.jpg",dinov2,0.99,1.0,1.0
+21,cow,File:Bos taurus.003 - San Emiliano (Leon).jpg,fusion,0.9833143566382704,1.0,1.0
+21,cow,File:Bos taurus.003 - San Emiliano (Leon).jpg,clip,0.9268562399541413,1.0,1.0
+21,cow,File:Bos taurus.003 - San Emiliano (Leon).jpg,siglip,0.9474093151731148,1.0,1.0
+21,cow,File:Bos taurus.003 - San Emiliano (Leon).jpg,dinov2,0.9700098132578985,1.0,1.0
+21,cow,"File:Bull feeding in Capileira, Sierra Nevada National Park (DSCF5559).jpg",fusion,0.8559540030732137,1.0,1.0
+21,cow,"File:Bull feeding in Capileira, Sierra Nevada National Park (DSCF5559).jpg",clip,0.9780044744031823,1.0,1.0
+21,cow,"File:Bull feeding in Capileira, Sierra Nevada National Park (DSCF5559).jpg",siglip,0.9741812942284729,1.0,1.0
+21,cow,"File:Bull feeding in Capileira, Sierra Nevada National Park (DSCF5559).jpg",dinov2,1.0,1.0,1.0
+21,cow,File:Close-up photograph of a calf's head looking at the viewer with pricked ears in Don Det Laos.jpg,fusion,0.9435013363494273,1.0,1.0
+21,cow,File:Close-up photograph of a calf's head looking at the viewer with pricked ears in Don Det Laos.jpg,clip,0.840550994058067,1.0,1.0
+21,cow,File:Close-up photograph of a calf's head looking at the viewer with pricked ears in Don Det Laos.jpg,siglip,0.31967812612519664,1.0,1.0
+21,cow,File:Close-up photograph of a calf's head looking at the viewer with pricked ears in Don Det Laos.jpg,dinov2,0.7622125162674243,1.0,1.0
+21,cow,"File:Cow along the RAVeL 5 L38 in Thimister-Clermont, Belgium (DSCF6054).jpg",fusion,1.0,1.0,1.0
+21,cow,"File:Cow along the RAVeL 5 L38 in Thimister-Clermont, Belgium (DSCF6054).jpg",clip,0.9877810176130588,1.0,1.0
+21,cow,"File:Cow along the RAVeL 5 L38 in Thimister-Clermont, Belgium (DSCF6054).jpg",siglip,0.9535806356114606,1.0,1.0
+21,cow,"File:Cow along the RAVeL 5 L38 in Thimister-Clermont, Belgium (DSCF6054).jpg",dinov2,0.9899,1.0,1.0
+21,cow,"File:Cow licking her nose in Capileira, Sierra Nevada National Park (DSCF5527).jpg",fusion,0.9872713600765024,1.0,1.0
+21,cow,"File:Cow licking her nose in Capileira, Sierra Nevada National Park (DSCF5527).jpg",clip,0.9798989898989899,1.0,1.0
+21,cow,"File:Cow licking her nose in Capileira, Sierra Nevada National Park (DSCF5527).jpg",siglip,0.9718192959917984,1.0,1.0
+21,cow,"File:Cow licking her nose in Capileira, Sierra Nevada National Park (DSCF5527).jpg",dinov2,1.0,1.0,1.0
+21,cow,File:Flumserberg (Schweiz) -- 2011 -- 1525.jpg,fusion,0.9888408197409777,1.0,1.0
+21,cow,File:Flumserberg (Schweiz) -- 2011 -- 1525.jpg,clip,0.9874012302063726,1.0,1.0
+21,cow,File:Flumserberg (Schweiz) -- 2011 -- 1525.jpg,siglip,0.8823894385416348,1.0,1.0
+21,cow,File:Flumserberg (Schweiz) -- 2011 -- 1525.jpg,dinov2,1.0,1.0,1.0
+21,cow,File:Jielbeaumadier veau madrid 2014.jpeg,fusion,0.7381895344629116,0.9,0.914856882358379
+21,cow,File:Jielbeaumadier veau madrid 2014.jpeg,clip,0.45017186903252393,0.9,0.9216017310213246
+21,cow,File:Jielbeaumadier veau madrid 2014.jpeg,siglip,0.9887284601904159,1.0,1.0
+21,cow,File:Jielbeaumadier veau madrid 2014.jpeg,dinov2,0.9643410067446578,1.0,1.0
+21,cow,File:Rød dansk malkerace RDM.jpg,fusion,0.9790142070809987,1.0,1.0
+21,cow,File:Rød dansk malkerace RDM.jpg,clip,0.9776816394819556,1.0,1.0
+21,cow,File:Rød dansk malkerace RDM.jpg,siglip,1.0,1.0,1.0
+21,cow,File:Rød dansk malkerace RDM.jpg,dinov2,1.0,1.0,1.0
+21,cow,"File:Vaca rubia galega, Cervo, Lugo 01.JPG",fusion,0.977172390791819,1.0,1.0
+21,cow,"File:Vaca rubia galega, Cervo, Lugo 01.JPG",clip,1.0,1.0,1.0
+21,cow,"File:Vaca rubia galega, Cervo, Lugo 01.JPG",siglip,0.9897989898989898,1.0,1.0
+21,cow,"File:Vaca rubia galega, Cervo, Lugo 01.JPG",dinov2,1.0,1.0,1.0
+21,cow,File:Vaches Parc Town Moor Newcastle Tyne 14.jpg,fusion,0.6967515130051355,1.0,1.0
+21,cow,File:Vaches Parc Town Moor Newcastle Tyne 14.jpg,clip,0.405192379102163,0.9,0.905211635630449
+21,cow,File:Vaches Parc Town Moor Newcastle Tyne 14.jpg,siglip,0.8902623282925581,1.0,1.0
+21,cow,File:Vaches Parc Town Moor Newcastle Tyne 14.jpg,dinov2,0.943398710803525,1.0,1.0
+9,boat,"File:2016 Prowincja Krabi, Ko Ngai (17).jpg",fusion,0.5472241764415144,0.7,0.7167674835027337
+9,boat,"File:2016 Prowincja Krabi, Ko Ngai (17).jpg",clip,0.4701260284298442,0.7,0.7791714369672127
+9,boat,"File:2016 Prowincja Krabi, Ko Ngai (17).jpg",siglip,0.38479582749833213,0.5,0.6421867266689009
+9,boat,"File:2016 Prowincja Krabi, Ko Ngai (17).jpg",dinov2,0.5028960263479524,0.8,0.8389574121760601
+9,boat,"File:2016 Prowincja Krabi, Łodzie w przystani Noppharat Thara (11).jpg",fusion,0.6585905128688117,0.8,0.8486026589039899
+9,boat,"File:2016 Prowincja Krabi, Łodzie w przystani Noppharat Thara (11).jpg",clip,0.4553730763605489,0.7,0.7849818707050382
+9,boat,"File:2016 Prowincja Krabi, Łodzie w przystani Noppharat Thara (11).jpg",siglip,0.6302924151751723,1.0,1.0
+9,boat,"File:2016 Prowincja Krabi, Łodzie w przystani Noppharat Thara (11).jpg",dinov2,0.7835613129157288,0.9,0.8899541168509599
+9,boat,File:Angelochori 03.jpg,fusion,0.49748989497690815,0.9,0.933745776545611
+9,boat,File:Angelochori 03.jpg,clip,0.13445411749912248,0.5,0.5072380780124417
+9,boat,File:Angelochori 03.jpg,siglip,0.47861492947545514,0.9,0.914856882358379
+9,boat,File:Angelochori 03.jpg,dinov2,0.8938162839939927,1.0,1.0
+9,boat,File:Baggerwerkzaamheden op de Langwarder Wielen (in 2018) 72.jpg,fusion,0.0032791476229540218,0.0,0.0
+9,boat,File:Baggerwerkzaamheden op de Langwarder Wielen (in 2018) 72.jpg,clip,0.013787918871252205,0.2,0.28371255449703187
+9,boat,File:Baggerwerkzaamheden op de Langwarder Wielen (in 2018) 72.jpg,siglip,0.7483516374525157,1.0,1.0
+9,boat,File:Baggerwerkzaamheden op de Langwarder Wielen (in 2018) 72.jpg,dinov2,0.8538337760642501,0.9,0.933745776545611
+9,boat,File:Boat on Baengmagang River 01.jpg,fusion,0.8612668048895208,1.0,1.0
+9,boat,File:Boat on Baengmagang River 01.jpg,clip,0.7557143970443321,1.0,1.0
+9,boat,File:Boat on Baengmagang River 01.jpg,siglip,0.5103078286296941,0.6,0.7116179486056782
+9,boat,File:Boat on Baengmagang River 01.jpg,dinov2,0.5418781911553799,0.7,0.6929852696575346
+9,boat,File:Careening of a pirogue on a beach of the Mekong under colorful sky at sunset near Don Det Laos.jpg,fusion,0.7598075922165777,1.0,1.0
+9,boat,File:Careening of a pirogue on a beach of the Mekong under colorful sky at sunset near Don Det Laos.jpg,clip,0.47998640254819575,0.9,0.9305687780632227
+9,boat,File:Careening of a pirogue on a beach of the Mekong under colorful sky at sunset near Don Det Laos.jpg,siglip,0.3801614288518568,0.8,0.8630152897016882
+9,boat,File:Careening of a pirogue on a beach of the Mekong under colorful sky at sunset near Don Det Laos.jpg,dinov2,0.5102435555476177,0.9,0.8899541168509599
+9,boat,File:Ko Phi Phi Don (18).jpg,fusion,0.24755674224409505,0.6,0.6780494608112011
+9,boat,File:Ko Phi Phi Don (18).jpg,clip,0.23223055736651857,0.6,0.6306637463657283
+9,boat,File:Ko Phi Phi Don (18).jpg,siglip,0.35366143137777634,0.7,0.7385567757549498
+9,boat,File:Ko Phi Phi Don (18).jpg,dinov2,0.40924370399652943,0.5,0.39168308588041617
+9,boat,File:Phayao - Small rowing boat moored on shores of Phayao Lake Jan 2024.jpg,fusion,0.44603543888979474,0.9,0.914856882358379
+9,boat,File:Phayao - Small rowing boat moored on shores of Phayao Lake Jan 2024.jpg,clip,0.4757530280120917,0.9,0.933745776545611
+9,boat,File:Phayao - Small rowing boat moored on shores of Phayao Lake Jan 2024.jpg,siglip,0.6366692195086653,1.0,1.0
+9,boat,File:Phayao - Small rowing boat moored on shores of Phayao Lake Jan 2024.jpg,dinov2,0.758917547106239,0.9,0.9363792118010481
+9,boat,"File:Puerto de Setúbal, Portugal, 2012-05-11, DD 04.JPG",fusion,0.8055916756201502,1.0,1.0
+9,boat,"File:Puerto de Setúbal, Portugal, 2012-05-11, DD 04.JPG",clip,0.7639351623831658,1.0,1.0
+9,boat,"File:Puerto de Setúbal, Portugal, 2012-05-11, DD 04.JPG",siglip,0.7610415750045447,1.0,1.0
+9,boat,"File:Puerto de Setúbal, Portugal, 2012-05-11, DD 04.JPG",dinov2,0.7540605865052882,1.0,1.0
+9,boat,File:Ton Sai Beach 12.jpg,fusion,0.3389180766644996,0.5,0.5695785062497354
+9,boat,File:Ton Sai Beach 12.jpg,clip,0.34998221128232115,0.4,0.5637884576902256
+9,boat,File:Ton Sai Beach 12.jpg,siglip,0.3626501273371289,0.9,0.905211635630449
+9,boat,File:Ton Sai Beach 12.jpg,dinov2,0.5483688951576076,0.8,0.8579809428223729
+16,bird,File:House sparrow (Passer domesticus) male 2.jpg,fusion,0.9653841647546461,1.0,1.0
+16,bird,File:House sparrow (Passer domesticus) male 2.jpg,clip,0.9881469075504054,1.0,1.0
+16,bird,File:House sparrow (Passer domesticus) male 2.jpg,siglip,0.9331112466533199,1.0,1.0
+16,bird,File:House sparrow (Passer domesticus) male 2.jpg,dinov2,0.5013106024630172,1.0,1.0
+16,bird,File:Passer domesticus - ESC Toulouse - 2012-06-13.jpg,fusion,0.9549276009561961,1.0,1.0
+16,bird,File:Passer domesticus - ESC Toulouse - 2012-06-13.jpg,clip,0.849042517511155,1.0,1.0
+16,bird,File:Passer domesticus - ESC Toulouse - 2012-06-13.jpg,siglip,0.8702972338268653,1.0,1.0
+16,bird,File:Passer domesticus - ESC Toulouse - 2012-06-13.jpg,dinov2,0.62511855478113,1.0,1.0
+16,bird,File:Passer of France on a beam of wood.jpg,fusion,0.9756410304162345,1.0,1.0
+16,bird,File:Passer of France on a beam of wood.jpg,clip,0.9725068733419215,1.0,1.0
+16,bird,File:Passer of France on a beam of wood.jpg,siglip,1.0,1.0,1.0
+16,bird,File:Passer of France on a beam of wood.jpg,dinov2,0.844435548008362,1.0,1.0
+16,bird,File:Common Blackbird.jpg,fusion,0.9887284601904159,1.0,1.0
+16,bird,File:Common Blackbird.jpg,clip,0.959140543431162,1.0,1.0
+16,bird,File:Common Blackbird.jpg,siglip,0.6692635906812003,1.0,1.0
+16,bird,File:Common Blackbird.jpg,dinov2,0.6794888474203985,1.0,1.0
+16,bird,File:Turdus merula 1294.jpg,fusion,0.9747829680887069,1.0,1.0
+16,bird,File:Turdus merula 1294.jpg,clip,0.8885710587870196,1.0,1.0
+16,bird,File:Turdus merula 1294.jpg,siglip,0.745057495692489,1.0,1.0
+16,bird,File:Turdus merula 1294.jpg,dinov2,0.3548987184543886,1.0,1.0
+16,bird,File:Great tit (00308).jpg,fusion,1.0,1.0,1.0
+16,bird,File:Great tit (00308).jpg,clip,1.0,1.0,1.0
+16,bird,File:Great tit (00308).jpg,siglip,0.9561018512526271,1.0,1.0
+16,bird,File:Great tit (00308).jpg,dinov2,0.7318871042652775,1.0,1.0
+16,bird,File:Great tit - Parus major.jpg,fusion,1.0,1.0,1.0
+16,bird,File:Great tit - Parus major.jpg,clip,1.0,1.0,1.0
+16,bird,File:Great tit - Parus major.jpg,siglip,0.857896256452565,1.0,1.0
+16,bird,File:Great tit - Parus major.jpg,dinov2,0.7018250196803077,1.0,1.0
+16,bird,File:Anas platyrhynchos.001 - Burela.jpg,fusion,0.927930154118414,1.0,1.0
+16,bird,File:Anas platyrhynchos.001 - Burela.jpg,clip,1.0,1.0,1.0
+16,bird,File:Anas platyrhynchos.001 - Burela.jpg,siglip,0.6360587107720702,1.0,1.0
+16,bird,File:Anas platyrhynchos.001 - Burela.jpg,dinov2,0.5257889041972522,1.0,1.0
+16,bird,File:Male duck.jpg,fusion,0.9863117352571271,1.0,1.0
+16,bird,File:Male duck.jpg,clip,1.0,1.0,1.0
+16,bird,File:Male duck.jpg,siglip,0.4884022487477012,1.0,1.0
+16,bird,File:Male duck.jpg,dinov2,0.8553084559621231,1.0,1.0
+16,bird,File:Grey heron 2022 03 18 02.jpg,fusion,0.975034357325776,1.0,1.0
+16,bird,File:Grey heron 2022 03 18 02.jpg,clip,0.9536766206825367,1.0,1.0
+16,bird,File:Grey heron 2022 03 18 02.jpg,siglip,0.2967932376535418,1.0,1.0
+16,bird,File:Grey heron 2022 03 18 02.jpg,dinov2,0.8471624399774821,1.0,1.0
+56,broccoli,File:Broccoli 3.jpg,fusion,0.9102489053147472,1.0,1.0
+56,broccoli,File:Broccoli 3.jpg,clip,0.8466185617497608,1.0,1.0
+56,broccoli,File:Broccoli 3.jpg,siglip,0.776286693863901,1.0,1.0
+56,broccoli,File:Broccoli 3.jpg,dinov2,0.9402747727420465,1.0,1.0
+56,broccoli,File:Broccoli in a firm of West Bengal 01.jpg,fusion,0.9156274514254672,1.0,1.0
+56,broccoli,File:Broccoli in a firm of West Bengal 01.jpg,clip,0.8542790959742959,1.0,1.0
+56,broccoli,File:Broccoli in a firm of West Bengal 01.jpg,siglip,0.8284464564375763,1.0,1.0
+56,broccoli,File:Broccoli in a firm of West Bengal 01.jpg,dinov2,0.8678278258573455,1.0,1.0
+56,broccoli,File:Broccoli3.jpg,fusion,0.9729745558421883,1.0,1.0
+56,broccoli,File:Broccoli3.jpg,clip,0.9578808755193015,1.0,1.0
+56,broccoli,File:Broccoli3.jpg,siglip,0.9232380155453369,1.0,1.0
+56,broccoli,File:Broccoli3.jpg,dinov2,0.9892780434958732,1.0,1.0
+56,broccoli,File:BrocolisDSC2325.jpg,fusion,0.9630451097525022,1.0,1.0
+56,broccoli,File:BrocolisDSC2325.jpg,clip,0.959630092643518,1.0,1.0
+56,broccoli,File:BrocolisDSC2325.jpg,siglip,0.8814198975072304,1.0,1.0
+56,broccoli,File:BrocolisDSC2325.jpg,dinov2,0.9865954374704069,1.0,1.0
+56,broccoli,File:Choux Brocoli ClJ Weber (23594884971).jpg,fusion,0.6995369244188678,1.0,1.0
+56,broccoli,File:Choux Brocoli ClJ Weber (23594884971).jpg,clip,0.516930150047063,1.0,1.0
+56,broccoli,File:Choux Brocoli ClJ Weber (23594884971).jpg,siglip,0.8704852473749939,1.0,1.0
+56,broccoli,File:Choux Brocoli ClJ Weber (23594884971).jpg,dinov2,0.8980547820532461,1.0,1.0
+56,broccoli,File:Green Broccoli Vegetable on Brown Wooden Table.jpg,fusion,1.0,1.0,1.0
+56,broccoli,File:Green Broccoli Vegetable on Brown Wooden Table.jpg,clip,0.9767190595762589,1.0,1.0
+56,broccoli,File:Green Broccoli Vegetable on Brown Wooden Table.jpg,siglip,0.8585699840738233,1.0,1.0
+56,broccoli,File:Green Broccoli Vegetable on Brown Wooden Table.jpg,dinov2,1.0,1.0,1.0
+56,broccoli,File:Organic broccali (8078101567).jpg,fusion,0.699906484475709,1.0,1.0
+56,broccoli,File:Organic broccali (8078101567).jpg,clip,0.5090942907669889,1.0,1.0
+56,broccoli,File:Organic broccali (8078101567).jpg,siglip,0.9065040762770663,1.0,1.0
+56,broccoli,File:Organic broccali (8078101567).jpg,dinov2,0.9558653246913836,1.0,1.0
+56,broccoli,File:Purple sprouting broccoli (explored) - Flickr - conall...jpg,fusion,0.9719603747609503,1.0,1.0
+56,broccoli,File:Purple sprouting broccoli (explored) - Flickr - conall...jpg,clip,0.9338102142005631,1.0,1.0
+56,broccoli,File:Purple sprouting broccoli (explored) - Flickr - conall...jpg,siglip,0.8954081891232858,1.0,1.0
+56,broccoli,File:Purple sprouting broccoli (explored) - Flickr - conall...jpg,dinov2,0.99,1.0,1.0
+56,broccoli,File:Starr-070730-7887-Brassica oleracea var botrytis-florets-Foodland Pukalani-Maui (24595065560).jpg,fusion,0.9590732512800991,1.0,1.0
+56,broccoli,File:Starr-070730-7887-Brassica oleracea var botrytis-florets-Foodland Pukalani-Maui (24595065560).jpg,clip,0.9546642151936382,1.0,1.0
+56,broccoli,File:Starr-070730-7887-Brassica oleracea var botrytis-florets-Foodland Pukalani-Maui (24595065560).jpg,siglip,0.83450574513347,1.0,1.0
+56,broccoli,File:Starr-070730-7887-Brassica oleracea var botrytis-florets-Foodland Pukalani-Maui (24595065560).jpg,dinov2,0.9576416251439787,1.0,1.0
+56,broccoli,File:Brassica oleracea var. italica (2276097250).jpg,fusion,0.7280367306635838,1.0,1.0
+56,broccoli,File:Brassica oleracea var. italica (2276097250).jpg,clip,0.5159343730475258,1.0,1.0
+56,broccoli,File:Brassica oleracea var. italica (2276097250).jpg,siglip,0.8330514784992851,1.0,1.0
+56,broccoli,File:Brassica oleracea var. italica (2276097250).jpg,dinov2,0.7697501524479141,1.0,1.0

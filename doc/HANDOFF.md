@@ -83,6 +83,35 @@
 - CI windows 失敗（run 45572248487 等）：冒煙測試在 `07_judging.py pool` 的 `os.path.relpath` 出 `ValueError: path is on mount 'C:', start on mount 'D:'`（runner 的暫存在 C:，repo 在 D:；真實 Windows 上資料與 repo 不同磁碟也會發生）。`_rel` 改為退回絕對路徑（CSV）/ file:// URL（HTML），加單元測試；actions 升到 checkout@v5、setup-python@v6（Node 20 警告）；`third_party/`（revisitop 程式碼）加入 .gitignore。
 - 使用者流程：2000 張全部跑通、網頁測完回報正常後，才把預設改成 gallery 40000 / queries 1000，再從 01 重跑一遍。
 
+## 2026-12-04 Windows 桌機完整重跑 40k、Holidays 的 Kaggle 備援
+
+- 在 Windows 11（RTX 3060，Python 3.13，torch 2.11 cu128）從零建環境、01 → 05（含 `--experiments`）全部跑完；`results/summary.csv` 重新產生。和先前提交的數字比：139 個品質數值中 103 個完全相同、138 個差 ≤ 0.005，最大差 0.005（`dinov2@ivfpq`，IVF-PQ 訓練的隨機性）；7 列 holidays 完全相同。
+- Holidays 的 FTP（ftp.inrialpes.fr）在這個網路：控制連線可登入，資料連線（被動模式的高埠）逾時，主動模式、IPv6 也一樣；同網路連其他主機的高埠正常，所以是伺服器端或路由問題。官方頁面沒有 HTTP 版本，pascal.inrialpes.fr 已不回應。
+- 新增 Kaggle 備援：FTP 失敗時 01 改從 Kaggle 副本 `vadimshabashov/inria-holidays`（Hugging Face 上 `galilai-group/INRIA-holidays` 的載入程式也用它）以 HTTPS 下載單一 zip（2.65 GB，不需帳號）。`kaggle_download_url` 對 kagglehub 用的 DownloadDataset RPC 發 POST、不跟隨 302，拿到有時效的 GCS 簽章網址（每次執行重新取得，支援 HEAD 與 Range 接續）。這不是公開文件化的 API，失敗時照 README 手動放檔案。
+  - 驗證：1,491 張、500 組、500 個 query，檔名與官方相同；groundtruth 與檔名分組一致；和官網 28 張縮圖比 pHash，27 張距離 0–6，另 1 張（131802）是同場景另一張照片；重跑後 holidays 七列與先前提交（官方檔案）完全相同。
+  - `extract_jpgs` 支援 zip；成功後刪掉 FTP 留下的 `.part`（否則 check_data 會報中斷下載）。
+- 下一步（建議）：README 的「Results so far」、照片配對（README 寫 10 組，`results/pairs.csv` 是 20 組）、leakage 段落仍是 2,000 張的數字，需換成 40k；40k 時 semantic mAP 約 0.04（深度 100 除以全部相關張數），報告要說明或加 R-precision；IVF-PQ recall_loss@10 在 40k 是 0.47（clip）/ 0.52（siglip），參數待調；手機照片與標註；hard-query 失敗分析。
+
+## 2026-12-04 封頂 AP、IVF-PQ 調參、困難查詢診斷
+
+- **封頂 AP。** 40k 時語意 mAP 失去意義：R 中位數 1,711.5（最少 81、最多 23,217），排序深度 100，AP 上限是 100/R（中位數 0.058）。新增 `ap@100_capped`（分母 min(R, 100)）與 `p@10`，summary 欄位 `map@100_capped`、`p@10`；`map` 沒有改。`eval.capped_ap_k: 100`，若 `search.eval_depth` 小於它就報錯。`05_evaluate.py --rescore` 用存好的 TREC run 與 qrels 補進既有的 summary 與逐 query CSV，不重新搜尋、不動其他數字。demo 的困難查詢面板與 `per_query_sort_key` 改依封頂 AP 排序，沒有這欄的舊 CSV 仍用 AP。README 的「scored with trec_eval」改成：指標用 Python 依 trec_eval 慣例計算，run 與 qrels 用 TREC 格式輸出。
+- **舊數字留檔。** 調參前先存到 `results/archive/`：`summary_2026-11-30_committed.csv`（團隊已提交的版本，README 引用的舊 IVF-PQ 數字來自這份）、`summary_2026-12-04_before_tuning.csv`（這台機器完整重跑、調參前）。
+- **IVF-PQ 調參**（`scripts/tune_ivfpq.py`、`src/ann_tuning.py`，全部數據在 `results/ann_tuning/ivfpq_sweep.csv`）。標準：`recall_loss@10` ≤ 0.10。
+  - 不用 refine：`nprobe` 8–128 × `m` 32/64 都達不到。最好是 `m` 64：clip 0.316、siglip 0.380、dinov2 0.244；`nprobe` 幾乎沒影響，誤差來自 PQ 量化本身。
+  - 用 refine（`IndexRefineFlat`）`k_factor` 2、`m` 32、`nbits` 8、`nprobe` 8，三個模型都達標：recall_loss@10 clip 0.042、siglip 0.034、dinov2 0.023，搜尋約 0.4 ms（flat 4–9 ms）。選 `k_factor` 2 是因為它是達標的最小值，且 refine 存完整向量，大小和 k 無關。
+  - 代價：索引大小約等於 flat 加 PQ 編碼（clip 83.8 MB，flat 81.4 MB），不再是 2.8 MB。IVF-PQ 現在是加速選項，不是壓縮選項；報告要這樣說。舊值（m 32、nprobe 8、無 refine）recall_loss clip 0.472 / siglip 0.519 / dinov2 0.389（已提交的 11-30 檔）；README 舊列的搜尋時間改取調參前的檔（同機器）：0.23 / 0.27 / 0.29 ms。
+  - 設定在 `configs/default.yaml` 的 `index.ivfpq`（`refine_k_factor: 2`）與 `ann_tuning`；`@ivfpq` 列已用新設定重跑，其他列沒動。
+- **困難查詢診斷**（`scripts/diagnose.py traits|candidates|probes|report`、`src/diagnose.py`，輸出在 `results/diagnosis/`，CSV 進 git、`report.html` 不進）。
+  - 融合下封頂 AP 最低的 50 個查詢對全部 1,000 個（中位數）：最小相關物件占圖比例 0.005 對 0.019、R 526.5 對 1,711.5、類別數 3.5 對 3；`tag_hit`（前 15 標籤命中 COCO 類別，平均）0.66 對 0.889。
+  - Probe：最差的 5 個類別（cat、cow、boat、bird、broccoli）各 10 張 Wikimedia Commons 乾淨照片（作者與授權在 `data/diagnosis/manifest.json`，只當查詢）。融合封頂 AP，probe 對 COCO 單一類別查詢：cat 0.971 對 0.543、cow 0.915 對 0.614、bird 0.975 對 0.653、broccoli 0.882 對 0.785、boat 0.517 對 0.619。除了 boat，乾淨照片都高很多，所以失敗可能主要在 COCO 查詢照片（雜亂、物件小），不是類別；boat 本身就難。這是趨勢不是證明（乾淨的 Commons 照片分布本來就比較容易）。
+  - `src/commons.py` 是 probe 照片的 Wikimedia Commons 下載（約每秒一個請求、標準縮圖寬度，避免 429）。
+- README（英文與繁中）：「Results so far」換成 40k 數字（加 P@10、mAP@100 封頂，另有相似與 Holidays 表）、為什麼不只看 mAP、ANN 索引表（舊 IVF-PQ 對調參後）、照片配對 20 組、洩漏說明（標籤 nDCG@10 0.6609 → 0.6605、融合 0.6841 → 0.6836）、新增「Hard queries」一節、指令與目錄結構。
+- 下一步：
+  - **拉到新 config 後必須重建 IVF-PQ。** 設定改成 `refine_k_factor: 2`，舊的 IVF-PQ 索引（沒有 refine）會被當成純 PQ 默默評估，`05 --experiments` 還會把 @ivfpq 的 summary 列覆蓋成 ~0.47 的舊數字。步驟：`python scripts/04_build_index.py --index ivfpq`，再重跑 `python scripts/05_evaluate.py --configs clip@ivfpq siglip@ivfpq --tasks semantic` 與 `--configs dinov2@ivfpq --tasks similar`。`check_data.py` 現在會把 m 或 refine 與 config 不符的 IVF-PQ 索引標成 fail（訊息含 `rebuild with 04_build_index.py --index ivfpq`）。
+  - 團隊：拍攝並標註手機照片（`07_judging.py`），做完 phone 的評估；demo 準備；12/23 簡報、1/8 期末報告。
+  - 報告可用 `results/diagnosis/report.html` 的範例圖；probe 每類別只有約 10 張、COCO 單一類別查詢 6–9 個，結論要說是趨勢。
+  - 可選：HNSW 與 cluster pruning 沒有調參。
+
 ## 重要決策
 
 - **data/ 結構與舊 branch 相容**：`data/coco/annotations`、`data/coco/{train2017,val2017}`、`data/holidays/jpg`、`data/datasets/<ds>` 都和舊 branch 一樣，伺服器上已下載的資料可以直接用；舊位置的 `data/coco/annotations_trainval2017.zip` 會自動搬到 zip 版本的位置 `data/annotations_trainval2017.zip`。

@@ -70,6 +70,9 @@ python scripts/03_tag.py                 # CLIP zero-shot 標籤 -> cache/tags*/
 python scripts/04_build_index.py --index flat cluster ivfpq hnsw
 python scripts/05_evaluate.py            # 所有查詢集的交叉表
 python scripts/05_evaluate.py --experiments   # 消融、重排、索引比較
+python scripts/05_evaluate.py --rescore  # 用存好的 run 把 map@100_capped、p@10 補進舊結果
+python scripts/tune_ivfpq.py [--refine]  # IVF-PQ 參數掃描 -> results/ann_tuning/ivfpq_sweep.csv
+python scripts/diagnose.py traits        # 困難查詢的特徵 -> results/diagnosis/（接著 probes、report）
 python scripts/06_pairs.py               # 照片配對檢查 -> results/pairs.csv
 python scripts/07_judging.py pool        # 手機照片：pool -> 標註 -> kappa -> qrels（見下方）
 python scripts/01_download.py --with-roxford && python scripts/08_roxford.py   # 補充實驗
@@ -78,9 +81,12 @@ python app/app.py                        # 網頁 demo，開 http://127.0.0.1:78
 ```
 
 - **01 會先檢查再下載。** 完整的檔案跳過；中斷的下載（`.part`）接續；比遠端小的封存檔（舊版程式中斷留下的）也接續；比遠端大或解不開的重新下載；壞掉的圖（大小為 0、讀不出來、被截斷）刪掉後重新下載或解壓。中斷後直接重跑即可。`--check-only` 只回報、不改任何檔案；`--skip-holidays` 不下載 Holidays。
-- **Holidays 放在 FTP 上**，有些網路會擋。01 在 60 秒收不到資料時會放棄並繼續後面的步驟（之後 `holidays` 查詢集會略過）。可以在 `sources.holidays` 換成鏡像站，或在別的網路下載 `jpg1.tar.gz`／`jpg2.tar.gz` 放到 `data/holidays/` 再重跑 01。
+- **Holidays 放在 FTP 上**，有些網路會擋。FTP 傳輸放棄時（60 秒收不到資料，重試 5 次後），01 會改從 [Kaggle 的副本](https://www.kaggle.com/datasets/vadimshabashov/inria-holidays)以 HTTPS 下載同樣的 1,491 張圖（`sources.holidays_kaggle`，一個 2.65 GB 的 zip，不需要 Kaggle 帳號）。若也失敗，就不含 Holidays 繼續後面的步驟（之後 `holidays` 查詢集會略過）：可以在 `sources.holidays` 換成鏡像站，或在別的網路下載 `jpg1.tar.gz`／`jpg2.tar.gz` 放到 `data/holidays/` 再重跑 01。
 - **05 的選項：** `--configs fusion+aqe clip@hnsw …` 跑指定的設定組合，`--tasks semantic box …` 跑指定的查詢集。搜尋一律在單一 CPU 執行緒上計時。
 - **手機照片（使用者研究）：** 把約 100 張照片放到 `data/phone/`（HEIC 請先轉檔）。`07_judging.py pool` 會寫出 `results/phone/judgments.csv`（順序打亂、不含系統名稱）和看圖用的 `judgments.html`；兩位評審分別在 `judge_a`／`judge_b` 填 0／1／2（用 Excel 填也可以）。接著跑 `07_judging.py kappa`、`07_judging.py qrels`、`05_evaluate.py --tasks phone`。
+- **`05 --rescore`** 用存好的 100 名深度 TREC run 與 qrels，把 `map@100_capped` 與 `p@10` 兩欄補進既有的 `summary.csv` 和逐 query CSV，不重新搜尋，也不改動任何其他數字。一般執行的 `05` 本來就會算這兩欄。
+- **`tune_ivfpq.py`** 在真實圖庫上對 clip、siglip、dinov2 掃描 `nprobe`、`m`（加 `--refine` 再掃 refine 的 `k_factor`），和 `05` 一樣在單一 CPU 執行緒上計時；`--models`、`--limit N`（只用前 N 個查詢，試跑用）、`--out` 可改範圍與輸出位置。選定的設定請手動寫進 `index.ivfpq`（見「評估」）。
+- **`diagnose.py`** 有四個階段：`traits`（逐 query 特徵、逐類別分數、困難查詢與全體的比較）、`candidates --category <id> --commons "<Commons 分類>"`（列出 Wikimedia Commons 的照片，供手選 probe）、`probes`（下載 `diagnosis.probes` 列出的 probe 照片並搜尋）、`report`。Probe 照片來自 Wikimedia Commons，作者與授權記在 `data/diagnosis/manifest.json`；這些照片只當查詢，不加入圖庫。
 - 要用 `trec_eval` 重新計分 TREC run，請加 `-l 2`（等級 ≥ 2 的圖就是 mAP 算作相關的那些），例如 `trec_eval -l 2 -m map -m ndcg_cut.10 results/runs/semantic.qrels results/runs/semantic_clip.run`。trec_eval 的 nDCG 用的是 0–3 的整數等級，所以和 `summary.csv` 裡用小數增益算出的 nDCG 會有些微差距。
 
 ### Windows
@@ -194,7 +200,7 @@ flowchart LR
 | 1 | [MS-COCO 2017](https://cocodataset.org/)（[HF 鏡像](https://huggingface.co/datasets/detection-datasets/coco)） | train 117k、val 4.95k | 80 類物體，多標籤 | 語意 + 相似（合成編輯） | 直接下載；標註為 CC BY 4.0 |
 | 2 | [Open Images V7](https://storage.googleapis.com/openimages/web/download_v7.html)（子集） | val 41,620 張（全集 9.18M） | 20,638 類 image-level labels | 語意 + 相似（合成編輯） | `downloader.py` 或 FiftyOne；圖片多為 CC BY 2.0 |
 | 3 | [Unsplash Lite](https://github.com/unsplash/datasets) | 約 25k | 只有關鍵字 | Demo；相似（合成編輯） | 約 700 MB；商用與非商用皆可，但不可重新散佈圖片 |
-| 4 | [INRIA Holidays](https://thoth.inrialpes.fr/~jegou/data.php.html) | 1,491 張，500 個 query | 同場景分組 | 相似（真實） | 頁面列有 FTP 連結，尚未實測 |
+| 4 | [INRIA Holidays](https://thoth.inrialpes.fr/~jegou/data.php.html) | 1,491 張，500 個 query | 同場景分組 | 相似（真實） | FTP，失敗時由 01 改從 Kaggle 以 HTTPS 下載 |
 | 5 | [INRIA Copydays](https://thoth.inrialpes.fr/~jegou/data.php.html) | 原圖 + 裁切／JPEG／強攻擊版 | 副本對應 | 相似（真實編輯） | 頁面列有 HTTP 壓縮檔 |
 | 6 | [Caltech-256](https://data.caltech.edu/records/nyy15-4j048) | 30,607 張 | 256 類，單標籤 | 語意 + 相似（合成編輯） | 1.2 GB 直接下載；CC BY 4.0 |
 | 7 | [Places365](https://github.com/CSAILVision/places365) | 365 類場景 | 場景標籤 | 語意（場景） | tar 檔放在 data.csail.mit.edu；確認時主站連線失敗 |
@@ -204,15 +210,15 @@ flowchart LR
 
 ## 評估
 
-結果以 TREC 格式輸出，用 `trec_eval` 評分。
+run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 的慣例計算的。
 
 | 任務 | 指標 |
 |---|---|
-| 語意搜尋 | nDCG@10、mAP（以共同 COCO 類別定義分級相關性） |
+| 語意搜尋 | nDCG@10、P@10、mAP 與封頂 AP（`map@100_capped`）；以共同 COCO 類別定義分級相關性 |
 | 相似影像搜尋 | Recall@1、Recall@10、MRR，依編輯類型分開報告 |
 | 手機照片 query | 每個系統取前 10 名合併成 pool，兩位標註者各給 0/1/2 分；計算 nDCG@10 和 Cohen's kappa |
 | 效率 | 分 embedding、搜尋、re-rank 三段的延遲中位數，索引大小，ANN 相對於 Flat 的 recall 損失。搜尋一律在 CPU 上量，因為 FAISS 的 HNSW 只支援 CPU，這樣比較才公平 |
-| 逐 query 診斷 | 記錄每個 query 在每組設定下的 AP；依 AP 由低到高列出困難 query，用於錯誤分析並顯示在 demo 中 |
+| 逐 query 診斷 | 記錄每個 query 在每組設定下的 AP、封頂 AP 與 P@10；依封頂 AP（欄位不存在時用 AP）由低到高列出困難 query，用於錯誤分析並顯示在 demo 中 |
 
 **實驗**（執行方式見「快速開始」）
 
@@ -226,20 +232,75 @@ flowchart LR
 
 設定組合的寫法是 `表示[@索引][+重排…]`，例如 `fusion`、`clip@hnsw`、`fusion+aqe+mmr`。Rocchio 用模擬使用者評估：以該查詢集自己的相關性判斷第一次排序的前 10 名，帶著這些回饋重新查詢，已判斷的結果維持原位（frozen ranking），所以只有 Rocchio 在它們之後帶進來的結果會影響分數。延遲包含兩輪查詢。
 
-**目前結果**（圖庫 2,000 張、語意查詢 200 張，Holidays 併入圖庫之前；`results/summary.csv`）
+**目前結果**（完整規模：圖庫 40,000 張、語意查詢 1,000 張；`results/summary.csv`）
 
-| 語意任務 | nDCG@10 | mAP |
+| 語意任務 | nDCG@10 | P@10 | mAP | mAP@100 封頂 |
+|---|---|---|---|---|
+| CLIP kNN | 0.679 | 0.750 | 0.0365 | 0.588 |
+| SigLIP kNN | 0.719 | 0.798 | 0.0402 | 0.640 |
+| DINOv2 kNN | 0.691 | 0.768 | 0.0388 | 0.629 |
+| pHash | 0.140 | 0.144 | 0.0005 | 0.062 |
+| 標籤 BM25 | 0.661 | 0.726 | 0.0373 | 0.599 |
+| RRF 融合（CLIP＋標籤） | 0.684 | 0.761 | 0.0379 | 0.605 |
+| RRF 融合＋alpha-QE | 0.682 | 0.757 | 0.0387 | 0.616 |
+| RRF 融合＋Rocchio（模擬使用者） | 0.684 | 0.761 | 0.0394 | 0.626 |
+| 標籤 BM25，不含 COCO 標籤 | 0.661 | 0.727 | 0.0372 | 0.598 |
+| RRF 融合，不含 COCO 標籤 | 0.684 | 0.761 | 0.0379 | 0.605 |
+
+| 相似任務 | Recall@1 | Recall@10 | MRR |
+|---|---|---|---|
+| CLIP（1,000 個編輯查詢） | 0.995 | 0.999 | 0.997 |
+| SigLIP | 0.990 | 0.998 | 0.993 |
+| DINOv2 | 0.993 | 0.999 | 0.995 |
+| pHash | 0.607 | 0.621 | 0.612 |
+
+| Holidays（500 個查詢） | mAP | Recall@1 | MRR |
+|---|---|---|---|
+| CLIP | 0.880 | 0.888 | 0.914 |
+| SigLIP | 0.898 | 0.900 | 0.926 |
+| DINOv2 | 0.870 | 0.872 | 0.900 |
+| pHash | 0.043 | 0.046 | 0.056 |
+
+**為什麼 4 萬張時不能只看 mAP。** 一個語意查詢的相關圖片數 R 中位數是 1,711.5 張（最少 81、最多 23,217），而排序只有 100 名深。一般的 AP 除以全部 R 張相關圖，所以就算前 100 名全中，最高也只有 100/R，在中位數時是 0.058。這就是上面每個 mAP 都在 0.04 附近、而且主要反映查詢類別有多常見的原因。`map@100_capped` 改除以 min(R, 100)：範圍是 0 到 1，反映的是排序品質（`eval.capped_ap_k` 預設 100）。`map` 照舊留在 `summary.csv`，沒有改。`p@10` 是前 10 名中相關結果的比例。
+
+**ANN 索引**（40,000 張；`recall_loss@10` 是索引漏掉的 flat 前 10 名的比例；搜尋在單一 CPU 執行緒上）
+
+| 索引 | 表示 | recall_loss@10 | 索引 MB | 搜尋 ms |
+|---|---|---|---|---|
+| Flat | CLIP / SigLIP / DINOv2 | 0 | 81.4 / 121.9 / 61.1 | 5.80 / 8.95 / 4.41 |
+| Cluster pruning | CLIP / SigLIP / DINOv2 | 0.204 / 0.160 / 0.131 | 81.7 / 122.2 / 61.4 | 1.37 / 1.87 / 1.00 |
+| HNSW | CLIP / SigLIP / DINOv2 | 0.0003 / 0.0008 / 0.0005 | 92.1 / 132.6 / 71.9 | 0.58 / 0.68 / 0.55 |
+| IVF-PQ 舊（m 32、nprobe 8、無 refine） | CLIP / SigLIP / DINOv2 | 0.472 / 0.519 / 0.389 | 2.80 / 3.25 / 2.58 | 0.23 / 0.27 / 0.29 |
+| IVF-PQ 調整後（加 refine `k_factor` 2） | CLIP / SigLIP / DINOv2 | 0.042 / 0.034 / 0.023 | 83.8 / 124.8 / 63.4 | 0.39 / 0.47 / 0.38 |
+
+舊 IVF-PQ 那列的 `recall_loss@10` 與索引大小引自團隊已提交的 `results/archive/summary_2026-11-30_committed.csv`；搜尋時間改取 `results/archive/summary_2026-12-04_before_tuning.csv`（和其他列同一台機器、同樣未調參的設定，兩份的 recall 損失相差不到 0.005）。其餘來自目前的 `results/summary.csv`。調參掃描（`scripts/tune_ivfpq.py`，每一列都在 `results/ann_tuning/ivfpq_sweep.csv`）試了 `nprobe` 8 到 128、`m` 32 與 64，目標是 `recall_loss@10` 不超過 0.10。不用 refine 時沒有任何設定達標：最好的是 `m` 64，CLIP 0.316、SigLIP 0.380、DINOv2 0.244，而且 `nprobe` 幾乎沒有影響，表示誤差來自乘積量化本身，不是掃描哪些 cell。加上 `refine_k_factor` 2（FAISS `IndexRefineFlat`：用精確向量對 PQ 找出的 2k 個候選重新計分）後，三個模型在 `m` 32、`nbits` 8、`nprobe` 8 都達標，速度仍比 flat 快很多。代價是 refine 要存完整向量，索引大小約等於 flat 加上 PQ 編碼：IVF-PQ 現在是加速選項，不再是壓縮選項。選定的值寫在 `configs/default.yaml` 的 `index.ivfpq`。`summary.csv` 的 `@ivfpq` 列已用它們重跑，其他列沒有動。
+
+**照片配對**（`scripts/06_pairs.py`、`results/pairs.csv`）。目前先用 20 組合成配對（COCO val 的原圖加進圖庫，經過裁切 0.6＋旋轉＋調色＋JPEG 壓縮的版本當查詢）。配對的另一張排第 1／進前 10 的組數（語意任務；相似任務的組數相同）：CLIP 16/20、18/20，SigLIP 14/20、16/20，DINOv2 17/20、19/20，融合 8/20、15/20，標籤 BM25 2/20、8/20，pHash 0/20、0/20。之後真的用手機拍的配對放到 `data/pairs/<名稱>/`，跑法一樣。
+
+**資料洩漏說明。** 語意任務的正確答案來自 COCO 類別，所以標籤詞彙裡有 COCO 的 80 個類別名稱，會讓標籤這條線占便宜。`_nococo` 那幾列拿掉了只出現在 COCO 的詞，並用較小的詞彙重新幫圖庫貼標籤（971 → 955 個詞）。80 個 COCO 類別名稱裡只拿掉了 16 個，其餘 64 個在 Open Images 或 Places365 裡有一模一樣的詞，所以都還在。這個消融實驗只拿掉了一小部分優勢，它顯示的小差距（標籤 nDCG@10 0.6609 → 0.6605，融合 0.6841 → 0.6836）只是洩漏程度的下限，不能當成洩漏的大小。
+
+### 困難查詢
+
+`scripts/diagnose.py` 取融合（語意預設）下封頂 AP 最低的 50 個語意查詢，和全部 1,000 個比較（`results/diagnosis/trait_comparison.csv`，一列一個特徵，來自 `query_traits.csv`）。最難的 50 個對全體（中位數；最後一列是比例，即每個查詢 0/1 旗標的平均）：
+
+| 特徵 | 最難的 50 個 | 全部 1,000 個 |
 |---|---|---|
-| CLIP kNN | 0.652 | 0.236 |
-| DINOv2 kNN | 0.684 | 0.274 |
-| 標籤 BM25 | 0.656 | 0.279 |
-| RRF 融合（CLIP＋標籤） | 0.676 | 0.277 |
-| 標籤 BM25，不含 COCO 標籤 | 0.653 | 0.276 |
-| RRF 融合，不含 COCO 標籤 | 0.675 | 0.275 |
+| 最小的相關物件（框面積／圖面積） | 0.005 | 0.019 |
+| 相關圖庫圖片數 R | 526.5 | 1,711.5 |
+| 查詢含的類別數 | 3.5 | 3 |
+| 前 15 個 CLIP 標籤命中某個 COCO 類別的比例（平均） | 0.66 | 0.889 |
 
-**照片配對**（`scripts/06_pairs.py`、`results/pairs.csv`）。目前先用 10 組合成配對（COCO val 的原圖加進圖庫，經過裁切 0.6＋旋轉＋調色＋JPEG 壓縮的版本當查詢）。配對的另一張排第 1／進前 10 的組數：CLIP 9/10、10/10，DINOv2 9/10、10/10，融合 7/10、10/10，標籤 BM25 4/10、7/10，pHash 0/10、0/10。之後真的用手機拍的配對放到 `data/pairs/<名稱>/`，跑法一樣。
+所以困難查詢多半含有很小的物件、相關圖片少、類別多，而且比較少被標籤說中。要分辨問題在類別還是在照片，用了 **probe 查詢**：對最差的 5 個類別（cat、cow、boat、bird、broccoli），各從 Wikimedia Commons 取 10 張乾淨的單一物件照片，用融合搜尋（不加入圖庫）。Probe 的平均封頂 AP，對照只含該類別的 COCO 查詢（各 6 到 9 個；`probes.csv`、`categories.csv`）：
 
-**資料洩漏說明。** 語意任務的正確答案來自 COCO 類別，所以標籤詞彙裡有 COCO 的 80 個類別名稱，會讓標籤這條線占便宜。`_nococo` 那幾列拿掉了只出現在 COCO 的詞，並用較小的詞彙重新幫圖庫貼標籤（971 → 955 個詞）。80 個 COCO 類別名稱裡只拿掉了 16 個，其餘 64 個在 Open Images 或 Places365 裡有一模一樣的詞，所以都還在。這個消融實驗只拿掉了一小部分優勢，它顯示的小差距（標籤 nDCG@10 0.656 → 0.653）只是洩漏程度的下限，不能當成洩漏的大小。
+| 類別 | Probe 照片 | COCO 查詢 |
+|---|---|---|
+| cat | 0.971 | 0.543 |
+| cow | 0.915 | 0.614 |
+| bird | 0.975 | 0.653 |
+| broccoli | 0.882 | 0.785 |
+| boat | 0.517 | 0.619 |
+
+四個類別的乾淨照片分數高很多，這暗示失敗比較出在 COCO 的查詢照片（雜亂、物件小），而不是類別本身。船是例外：即使照片乾淨還是難。這只是趨勢，不是證明：每個類別只有 10 張乾淨照片，對照 6 到 9 個單一類別的 COCO 查詢，而且 Commons 的乾淨照片本來就比 COCO 的分布容易。HTML 報告（`results/diagnosis/report.html`）不進 git，CSV 會保留。
 
 ## 目錄結構
 
@@ -256,6 +317,10 @@ flowchart LR
 │   ├── rerank.py             # RRF、alpha-QE、Rocchio、MMR
 │   ├── edits.py              # 產生相似任務的合成編輯 query
 │   ├── data.py               # COCO 子集、Holidays、框選查詢、manifest
+│   ├── rescore.py            # 用存好的 run 重算封頂 AP／P@10（05 --rescore）、summary 工具
+│   ├── ann_tuning.py         # IVF-PQ 參數掃描（scripts/tune_ivfpq.py）
+│   ├── diagnose.py           # 查詢特徵、逐類別分數、probe 計分
+│   ├── commons.py            # 診斷 probe 照片用的 Wikimedia Commons 客戶端
 │   ├── download.py           # 會先檢查並修復 data/ 的接續下載
 │   ├── integrity.py          # 資料與快取檢查（scripts/check_data.py）
 │   ├── schema.py             # SearchRequest／SearchResult，兩位組員共同定義
@@ -263,13 +328,16 @@ flowchart LR
 │   ├── evaluate.py           # 所有查詢集、設定組合、Rocchio 評估協定
 │   ├── revisited.py          # ROxford／RParis（revisitop 官方協定）
 │   └── demo.py               # demo 邏輯（介面在 app/app.py）
-├── scripts/                  # 依編號執行的離線步驟 01–08、check_data.py、search.py、makezip.py
+├── scripts/                  # 依編號執行的離線步驟 01–08、check_data.py、tune_ivfpq.py、diagnose.py、search.py、makezip.py
 ├── app/                      # 網頁 demo
 ├── tests/                    # 單元測試、冒煙測試（假資料）、真實模型測試（-m models）
 └── results/
     ├── summary.csv           # 每個查詢集 × 設定的指標、分段延遲、索引大小、recall 損失
-    ├── per_query/            # 每組設定下每個 query 的 AP，是困難 query 清單的來源
+    ├── per_query/            # 每組設定下每個 query 的 AP、封頂 AP、P@10，是困難 query 清單的來源
     ├── runs/                 # TREC run 與 qrels
+    ├── archive/              # 較早的 summary（2026-11-30 已提交的版本、IVF-PQ 調參前）
+    ├── ann_tuning/           # IVF-PQ 參數掃描
+    ├── diagnosis/            # 困難查詢特徵、類別、probe
     ├── phone/                # 手機照片的標註表、kappa、qrels
     └── roxford/              # ROxford／RParis 補充實驗結果
 ```
@@ -289,7 +357,7 @@ flowchart LR
 - **Rocchio 回饋：** 勾選相關或不相關的結果，重新查詢。
 - **比較：** 用第二種表示對同一張照片並排搜尋。
 - **把這張照片加入圖庫**（照片配對的 demo）：加入後馬上搜得到，重新啟動也會保留，但不會進入評估。
-- **困難查詢**面板列出 AP 最低的評估查詢；載入後，結果會依評估的相關性標上 ✓／✗，方便分析失敗原因。
+- **困難查詢**面板列出封頂 AP（AP@100 封頂；舊的逐 query CSV 沒有這欄時用 AP）最低的評估查詢；載入後，結果會依評估的相關性標上 ✓／✗，方便分析失敗原因。
 - **🌓 Light / dark** 按鈕切換淺色／深色主題（瀏覽器會記住；還沒選過時跟作業系統設定）。
 
 ## 時程
@@ -299,7 +367,8 @@ flowchart LR
 - [x] 第三週（程式）：Rocchio、alpha-QE、MMR；cluster pruning、IVF-PQ、HNSW；SigLIP；所有查詢集的評估；標註腳本
 - [ ] 第三週（資料）：拍攝並標註手機照片
 - [x] 第四週（評估）：4 萬張圖庫的完整實驗與 ROxford／RParis 補充實驗
-- [ ] 第四週（收尾）：困難查詢的錯誤分析、報告與 demo
+- [x] 第四週（分析）：IVF-PQ 調參與困難查詢的錯誤分析
+- [ ] 第四週（收尾）：報告與 demo
 
 ## 團隊
 

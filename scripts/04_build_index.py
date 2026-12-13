@@ -40,7 +40,7 @@ def main():
                 print(f"{rep}: skip {kind} (pHash codes only support flat)")
                 continue
             t0 = time.perf_counter()
-            idx = build_index(kind, vecs, ids, metric, cfg, seed=cfg["data"]["seed"])
+            idx = build_index(kind, vecs, ids, metric, cfg, seed=cfg["data"]["seed"], rep=rep)
             build_s = time.perf_counter() - t0
             idx.save(d / kind)
             size = index_size_bytes(d / kind)

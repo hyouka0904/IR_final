@@ -36,3 +36,25 @@ def write_qrels(path: Path, rows: Iterable[tuple[str, int, int]]) -> None:
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         for qid, docid, grade in rows:
             f.write(f"{qid} 0 {docid} {grade}\n")
+
+
+def read_run(path: Path) -> dict[str, list[int]]:
+    """qid -> doc ids in rank order (sorted by the rank column, not by file order)."""
+    ranked: dict[str, list[tuple[int, int]]] = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) >= 4:
+                ranked.setdefault(parts[0], []).append((int(parts[3]), int(parts[2])))
+    return {q: [d for _, d in sorted(v)] for q, v in ranked.items()}
+
+
+def read_relevant(path: Path, min_grade: int) -> dict[str, set[int]]:
+    """qid -> docs with grade >= min_grade. A query with none is absent."""
+    rel: dict[str, set[int]] = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) >= 4 and int(parts[3]) >= min_grade:
+                rel.setdefault(parts[0], set()).add(int(parts[2]))
+    return rel

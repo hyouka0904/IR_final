@@ -121,7 +121,7 @@ class SearchEngine:
             if key not in self._index_dirs:
                 raise ValueError(f"no {kind} index for {rep}; run "
                                  f"scripts/04_build_index.py --index {kind} --models {rep}")
-            index = load_index(self._index_dirs[key], self.cfg)
+            index = load_index(self._index_dirs[key], self.cfg, rep)
             for image_id, vecs in self._added:  # photos added before this index was loaded
                 if rep in vecs:
                     index.add(vecs[rep], np.array([image_id]))

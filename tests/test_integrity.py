@@ -106,3 +106,22 @@ def test_cache_must_cover_the_gallery(tree):
     assert any(lv == "skip" for s in secs if s.name == "cache dinov2" for lv, _ in s.items)
     build_index("hnsw", v[:-1], ids[:-1], "ip", cfg).save(d / "hnsw")  # stale index
     assert _failed(integrity.check_cache(cfg))
+
+
+def test_stale_ivfpq_without_refine_is_flagged(tree):
+    cfg, root = tree
+    ids = np.array(sorted(r["image_id"] for r in json.loads((root / "data/gallery.json").read_text())))
+    d = root / "cache" / "clip"
+    d.mkdir(parents=True)
+    v = np.eye(len(ids), 8, dtype=np.float32)
+    np.save(d / "vectors.npy", v)
+    np.save(d / "ids.npy", ids)
+    cfg["index"]["ivfpq"].update(m=4, refine_k_factor=None)  # an index built before refine existed
+    build_index("ivfpq", v, ids, "ip", cfg, rep="clip").save(d / "ivfpq")
+    cfg["index"]["ivfpq"]["refine_k_factor"] = 2             # the config now asks for refine
+    failed = _failed(integrity.check_cache(cfg))
+    assert any("04_build_index.py --index ivfpq" in m for m in failed)
+    build_index("ivfpq", v, ids, "ip", cfg, rep="clip").save(d / "ivfpq")  # rebuilt
+    assert _failed(integrity.check_cache(cfg)) == []
+    cfg["index"]["ivfpq"]["m"] = 2                           # config m changed since the build
+    assert any("ivfpq" in m for m in _failed(integrity.check_cache(cfg)))

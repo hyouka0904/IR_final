@@ -207,19 +207,41 @@ def reps_for_task(cfg: dict, available: list[str], task: str) -> list[str]:
     return [r for r in cfg["tasks"][task]["allowed"] if r in available]
 
 
-def hard_queries(cfg: dict, rep: str) -> list[list]:
-    """[qid, AP] for the lowest-AP semantic queries of `rep` (empty if not evaluated yet)."""
+def _ap_column(cfg: dict, rep: str) -> str | None:
+    """The AP column of the per-query CSV: the capped one when present (older CSVs only have
+    ap); None if `rep` has not been evaluated yet."""
     path = resolve_path(cfg, "results") / "per_query" / f"semantic_{rep}.csv"
     if not path.exists():
-        return []
+        return None
     with open(path, newline="", encoding="utf-8") as f:
-        rows = [(int(r["qid"]), float(r["ap"])) for r in csv.DictReader(f)]
+        header = next(csv.reader(f), [])
+    capped = f"ap@{cfg['eval']['capped_ap_k']}_capped"
+    return capped if capped in header else "ap"
+
+
+def hard_queries(cfg: dict, rep: str) -> list[list]:
+    """[qid, AP@K capped (AP in older CSVs)] for the hardest semantic queries of `rep`
+    (empty if not evaluated yet)."""
+    col = _ap_column(cfg, rep)
+    if col is None:
+        return []
+    path = resolve_path(cfg, "results") / "per_query" / f"semantic_{rep}.csv"
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = [(int(r["qid"]), float(r[col])) for r in csv.DictReader(f)]
     rows = sorted((r for r in rows if not math.isnan(r[1])), key=lambda r: (r[1], r[0]))
     return [[qid, round(ap, 4)] for qid, ap in rows[:cfg["demo"]["hard_queries"]]]
 
 
-def hard_queries_label(task: str, rep: str) -> str:
-    label = f"Hard semantic queries for {rep} (lowest AP); click a row to load it"
+def hard_queries_header(cfg: dict, rep: str) -> list[str]:
+    """Dataframe headers for hard_queries: the AP column is named like hard_queries_label does."""
+    col = _ap_column(cfg, rep)
+    return ["qid", f"AP@{cfg['eval']['capped_ap_k']} (capped)" if col not in (None, "ap") else "AP"]
+
+
+def hard_queries_label(task: str, rep: str, cfg: dict | None = None) -> str:
+    col = _ap_column(cfg, rep) if cfg is not None else None
+    what = f"AP@{cfg['eval']['capped_ap_k']} (capped)" if col not in (None, "ap") else "AP"
+    label = f"Hard semantic queries for {rep} (lowest {what}); click a row to load it"
     if task != "semantic":
         label += ". AP comes from the semantic evaluation, not the similar task"
     return label

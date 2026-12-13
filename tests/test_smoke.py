@@ -150,6 +150,7 @@ def pipeline(tmp_path_factory):
     cfg["data"].update(gallery_size=30, semantic_queries=8, similar_queries=10)
     cfg["sources"].update(coco_annotations=f"{base}/ann.zip",
                           holidays=[f"{base}/jpg1.tar.gz", f"{base}/jpg2.tar.gz"],
+                          holidays_kaggle=None,  # never reach the real Kaggle from a test
                           openimages=f"{base}/oi.csv", places365=f"{base}/places.txt")
     cfg["integrity"].update(coco_images={"train2017": 40, "val2017": 16}, coco_categories=4,
                             holidays={"images": 6, "queries": 3})
