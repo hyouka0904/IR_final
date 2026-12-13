@@ -9,7 +9,8 @@ images (empty, unreadable, truncated) are deleted and downloaded or extracted ag
 
   1. COCO annotations (annotations_trainval2017.zip, 241 MB)
   2. the COCO subset: gallery from train2017, semantic queries from val2017 (only those images)
-  3. INRIA Holidays (FTP, ~2.7 GB; optional) merged into the gallery when holidays.merge is on
+  3. INRIA Holidays (FTP, ~2.7 GB; optional) merged into the gallery when holidays.merge is on;
+     when FTP fails, the same images over HTTPS from Kaggle (sources.holidays_kaggle)
   4. --with-roxford: ROxford5k / RParis6k and the revisitop evaluation code (supplementary)
 Writes data/coco/gallery.json, queries_semantic.json, queries_box.json and queries_holidays.json.
 """
@@ -27,7 +28,8 @@ import requests
 from src.config import load_config, resolve_path
 from src.data import (box_queries, download_images, gallery_path, holidays_records,
                       load_coco_instances, select_subset, write_manifest)
-from src.download import ensure_archive, extract_with_retry, fetch, split_problems
+from src.download import (ensure_archive, extract_with_retry, fetch, kaggle_download_url,
+                          split_problems)
 
 ANN_FILES = ("instances_train2017.json", "instances_val2017.json")  # URLs: config `sources`
 
@@ -149,22 +151,41 @@ def holidays(cfg, check_only: bool) -> bool:
         return True
     print(f"   {n_ok} / {n_expected} images usable")
     urls = cfg["sources"]["holidays"]
-    for url in urls:
-        try:
+    kaggle = cfg["sources"].get("holidays_kaggle")
+    try:
+        for url in urls:
             archive = ensure_archive(url, d / url.rsplit("/", 1)[1], check_only)
-        except Exception as e:  # FTP blocked etc.: Holidays is optional, carry on without it
-            print(f"!! Holidays download failed ({type(e).__name__}: {e}); skipped.\n"
-                  f"   Some networks block FTP. Try another network (or a mirror in config\n"
-                  f"   sources.holidays), or fetch {', '.join(urls)}\n"
+            if archive is not None and not check_only:
+                extract_with_retry(url, archive, d / "jpg")
+    except Exception as e:  # FTP blocked etc.: try Kaggle, else carry on without Holidays
+        print(f"!! Holidays download failed ({type(e).__name__}: {e})", file=sys.stderr)
+        try:
+            if not kaggle:
+                raise
+            holidays_from_kaggle(cfg, d, kaggle)
+        except Exception as e2:
+            if e2 is not e:
+                print(f"!! Kaggle fallback failed ({type(e2).__name__}: {e2})", file=sys.stderr)
+            print(f"   Holidays skipped. Running this script again resumes an interrupted Kaggle\n"
+                  f"   download. Some networks block FTP. Try another network (or a mirror\n"
+                  f"   in config sources.holidays), or fetch {', '.join(urls)}\n"
                   f"   elsewhere, put the files in {d} and run this script again.", file=sys.stderr)
             return False
-        if archive is not None and not check_only:
-            extract_with_retry(url, archive, d / "jpg")
     if check_only:
         return False
     n = len(list((d / "jpg").glob("*.jpg")))
     print(f"   {'complete' if n >= n_expected else 'still incomplete'} ({n} images)")
     return n >= n_expected
+
+
+def holidays_from_kaggle(cfg, d, dataset: str) -> None:
+    """The same 1,491 images as jpg1/jpg2.tar.gz, as one zip over HTTPS (no Kaggle account)."""
+    print(f">> INRIA Holidays from Kaggle ({dataset}, HTTPS)", flush=True)
+    url = kaggle_download_url(dataset, cfg["sources"].get("kaggle_api", "https://api.kaggle.com"))
+    archive = ensure_archive(url, d / "holidays_kaggle.zip")
+    extract_with_retry(url, archive, d / "jpg")
+    for url in cfg["sources"]["holidays"]:  # a blocked FTP transfer leaves a .part nobody resumes
+        (d / (url.rsplit("/", 1)[1] + ".part")).unlink(missing_ok=True)
 
 
 # ---------------- 4. ROxford / RParis ----------------

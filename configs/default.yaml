@@ -14,6 +14,8 @@ sources:                   # download URLs; point one at a mirror if your networ
   holidays:                # INRIA Holidays (FTP; some networks block it)
     - ftp://ftp.inrialpes.fr/pub/lear/douze/data/jpg1.tar.gz
     - ftp://ftp.inrialpes.fr/pub/lear/douze/data/jpg2.tar.gz
+  holidays_kaggle: vadimshabashov/inria-holidays   # HTTPS fallback when FTP fails (same 1,491 images)
+  kaggle_api: https://api.kaggle.com               # no Kaggle account needed
   revisited:               # the archives revisitop's download.py uses
     roxford5k: [https://www.robots.ox.ac.uk/~vgg/data/oxbuildings/oxbuild_images-v1.tgz]
     rparis6k: [https://www.robots.ox.ac.uk/~vgg/data/parisbuildings/paris_1-v1.tgz,

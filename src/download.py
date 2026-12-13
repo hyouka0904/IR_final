@@ -6,11 +6,13 @@ Every archive goes through ensure_archive(), which first looks at what is alread
   cannot resume)
 - a finished file smaller than the remote one (left by an older, non-checking run): renamed back
   to `.part` and resumed; larger than the remote one: deleted and downloaded again
-Extraction that fails, or finds no image in the archive (an all-zero file reads as an empty tar),
-deletes the archive and downloads it once more. check_only=True reports without touching files.
+Extraction (tar or zip) that fails, or finds no image in the archive (an all-zero file reads as an
+empty tar), deletes the archive and downloads it once more. check_only=True reports without
+touching files. kaggle_download_url() turns a public Kaggle dataset into a plain HTTPS URL.
 """
 import ftplib
 import http.client
+import json
 import os
 import shutil
 import sys
@@ -19,6 +21,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -196,16 +199,54 @@ def ensure_archive(url: str, dst: Path, check_only: bool = False) -> Path | None
     return fetch(url, dst)
 
 
-def extract_jpgs(archive: Path, dst: Path) -> int:
-    """Extract every .jpg of a tar archive flat into dst (some archives nest folders)."""
-    dst.mkdir(parents=True, exist_ok=True)
-    n = 0
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):  # surface the redirect as an HTTPError
+        return None
+
+
+def kaggle_download_url(dataset: str, api: str = "https://api.kaggle.com") -> str:
+    """Download URL of the whole public Kaggle dataset "owner/slug" as one zip, no account needed:
+    Kaggle's DownloadDataset RPC answers with a redirect to a signed, short-lived storage URL, so
+    resolve it again on every run. The RPC is what the official kagglehub client calls, but it is
+    not a documented public API: if it starts failing, fetch the archives by hand (README)."""
+    owner, slug = dataset.split("/", 1)
+    req = urllib.request.Request(
+        f"{api.rstrip('/')}/v1/datasets.DatasetApiService/DownloadDataset",
+        data=json.dumps({"ownerSlug": owner, "datasetSlug": slug}).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        urllib.request.build_opener(_NoRedirect).open(req, timeout=TIMEOUT).close()
+    except urllib.error.HTTPError as e:
+        if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+            return e.headers["Location"]
+        raise
+    raise OSError(f"Kaggle did not answer with a download link for {dataset}")
+
+
+def _archive_jpgs(archive: Path):
+    """(name, open file) for every .jpg member of a zip or tar archive."""
+    if zipfile.is_zipfile(archive):
+        with zipfile.ZipFile(archive) as z:
+            for m in z.infolist():
+                if not m.is_dir() and m.filename.lower().endswith(".jpg"):
+                    with z.open(m) as src:
+                        yield m.filename, src
+        return
     with tarfile.open(archive) as tar:
         for m in tar:
             if m.isfile() and m.name.lower().endswith(".jpg"):
-                with tar.extractfile(m) as src, open(dst / Path(m.name).name, "wb") as out:
-                    shutil.copyfileobj(src, out)
-                n += 1
+                with tar.extractfile(m) as src:
+                    yield m.name, src
+
+
+def extract_jpgs(archive: Path, dst: Path) -> int:
+    """Extract every .jpg of a tar or zip archive flat into dst (some archives nest folders)."""
+    dst.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for name, src in _archive_jpgs(archive):
+        with open(dst / Path(name).name, "wb") as out:
+            shutil.copyfileobj(src, out)
+        n += 1
     if n == 0:  # an all-zero file reads as an empty tar without an error
         raise tarfile.ReadError("no .jpg in the archive")
     return n
@@ -218,7 +259,7 @@ def extract_with_retry(url: str, archive: Path, dst: Path) -> None:
             print(f">> extract {archive.name}", flush=True)
             extract_jpgs(archive, dst)
             return
-        except (tarfile.TarError, EOFError, OSError) as e:
+        except (tarfile.TarError, zipfile.BadZipFile, EOFError, OSError) as e:
             archive.unlink(missing_ok=True)
             if attempt == 2:
                 sys.exit(f"!! {archive.name} still fails to extract after a fresh download "
