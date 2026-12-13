@@ -19,7 +19,8 @@ from PIL import Image  # noqa: E402
 
 from src.config import load_config, resolve_path  # noqa: E402
 from src.demo import (DemoState, _abs, add_handler, hard_queries,  # noqa: E402
-                      hard_queries_label, query_image_path, reps_for_task, run_search)
+                      hard_queries_header, hard_queries_label, query_image_path,
+                      reps_for_task, run_search)
 
 AUTO_RERANK = ["aqe", "mmr"]  # Rocchio runs from the marked results instead
 
@@ -84,7 +85,8 @@ def build_app(state: DemoState) -> gr.Blocks:
 
     def on_rep(task, rep):
         return (gr.update(value=hard_queries(cfg, rep) if rep else [],
-                          label=hard_queries_label(task, rep or "-")),
+                          headers=hard_queries_header(cfg, rep or "-"),
+                          label=hard_queries_label(task, rep or "-", cfg)),
                 index_update(rep), rerank_update(rep))
 
     def search(value, task, rep, index, rerank, k, qid, cmp_rep, cmp_index):
@@ -165,8 +167,9 @@ def build_app(state: DemoState) -> gr.Blocks:
                     cmp_results = gr.Gallery(label="Results B", columns=5, height="auto")
                     cmp_timings = gr.Markdown()
                 hard = gr.Dataframe(value=hard_queries(cfg, sem_default) if sem_default else [],
-                                    headers=["qid", "AP"], interactive=False,
-                                    label=hard_queries_label("semantic", sem_default or "-"))
+                                    headers=hard_queries_header(cfg, sem_default or "-"),
+                                    interactive=False,
+                                    label=hard_queries_label("semantic", sem_default or "-", cfg))
         theme_btn.click(None, None, None, js=TOGGLE_JS)
         task.change(on_task, task, [rep, index, rerank, cmp_rep])
         rep.change(on_rep, [task, rep], [hard, index, rerank])

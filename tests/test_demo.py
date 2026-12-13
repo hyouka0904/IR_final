@@ -5,8 +5,8 @@ import pytest
 from PIL import Image
 
 from src.config import load_config
-from src.demo import (DemoState, UserGallery, add_handler, hard_queries, reps_for_task,
-                      search_handler)
+from src.demo import (DemoState, UserGallery, add_handler, hard_queries, hard_queries_label,
+                      reps_for_task, search_handler)
 from tests.fakes import COLORS, solid, tag_engine
 
 FIRST = 1_000_000_000
@@ -84,6 +84,32 @@ def test_hard_queries_sorted(cfg, tmp_path):
     cfg["demo"]["hard_queries"] = 2
     assert hard_queries(cfg, "fusion") == [[7, 0.01], [8, 0.2]]
     assert hard_queries(cfg, "clip") == []
+
+
+def _write_per_query(tmp_path, header, rows):
+    d = tmp_path / "results" / "per_query"
+    d.mkdir(parents=True, exist_ok=True)
+    with open(d / "semantic_fusion.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
+
+
+def test_hard_queries_sorts_by_capped_ap(cfg, tmp_path):
+    _write_per_query(tmp_path, ["qid", "ap", "ap@100_capped", "ndcg@10"],
+                     [[5, 0.01, 0.9, 0.5], [6, 0.5, 0.1, 0.1], [7, 0.3, "nan", 0.2],
+                      [8, 0.2, 0.4, 0.3]])
+    cfg["demo"]["hard_queries"] = 3
+    assert hard_queries(cfg, "fusion") == [[6, 0.1], [8, 0.4], [5, 0.9]]
+    assert "AP@100 (capped)" in hard_queries_label("semantic", "fusion", cfg)
+
+
+def test_hard_queries_reads_old_csv_without_capped_column(cfg, tmp_path):
+    _write_per_query(tmp_path, ["qid", "ap", "ndcg@10"], [[5, 0.4, 0.5], [7, 0.01, 0.2]])
+    cfg["demo"]["hard_queries"] = 2
+    assert hard_queries(cfg, "fusion") == [[7, 0.01], [5, 0.4]]
+    label = hard_queries_label("semantic", "fusion", cfg)
+    assert "lowest AP)" in label and "capped" not in label
 
 
 def test_build_app_returns_blocks(state):
@@ -227,3 +253,11 @@ def test_launch_kwargs_host_port_auth(cfg):
     assert "auth" not in launch_kwargs(cfg)
     with pytest.raises(SystemExit):
         launch_kwargs(cfg, auth="no-colon")
+
+
+def test_hard_queries_header_follows_the_column(cfg, tmp_path):
+    from src.demo import hard_queries_header
+    _write_per_query(tmp_path, ["qid", "ap", "ap@100_capped"], [[5, 0.1, 0.2]])
+    assert hard_queries_header(cfg, "fusion") == ["qid", "AP@100 (capped)"]
+    _write_per_query(tmp_path, ["qid", "ap"], [[5, 0.1]])
+    assert hard_queries_header(cfg, "fusion") == ["qid", "AP"]
