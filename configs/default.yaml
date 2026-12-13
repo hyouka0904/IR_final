@@ -115,6 +115,7 @@ rerank:                    # SearchRequest.rerank; works on clip / siglip / dino
 
 eval:
   semantic_binary_threshold: 0.5   # gain >= this counts as relevant for mAP
+  capped_ap_k: 100                 # capped AP = top K / min(R, K); not trec_eval's map (divides by R even with -M K); needs eval_depth >= K
   # scripts/05_evaluate.py --experiments: the planned experiments beyond the cross table
   # (label = representation[@index][+reranker...], see src/evaluate.py)
   experiments:

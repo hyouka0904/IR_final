@@ -36,6 +36,26 @@ def average_precision(ranked_rel: Sequence[bool], n_relevant: int) -> float:
     return total / n_relevant
 
 
+def capped_average_precision(ranked_rel: Sequence[bool], n_relevant: int, k: int) -> float:
+    """AP over the top k ranks divided by min(n_relevant, k), so a perfect top k scores 1.0 even
+    when n_relevant > k. Unlike trec_eval's map, which divides by n_relevant even with `-M k`.
+    Ranks missing from a short ranking are misses; nan when there is no relevant image."""
+    if n_relevant == 0:
+        return float("nan")
+    hits, total = 0, 0.0
+    for i, rel in enumerate(list(ranked_rel)[:k]):
+        if rel:
+            hits += 1
+            total += hits / (i + 1)
+    return total / min(n_relevant, k)
+
+
+def precision_at_k(ranked_rel: Sequence[bool], k: int) -> float:
+    """Share of the top k ranks that are relevant; a short ranking still divides by k
+    (trec_eval's P_k)."""
+    return sum(1 for rel in list(ranked_rel)[:k] if rel) / k
+
+
 def recall_at_k(ranked_ids: Sequence[int], target_id: int, k: int) -> float:
     return 1.0 if target_id in list(ranked_ids)[:k] else 0.0
 

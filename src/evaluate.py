@@ -26,8 +26,8 @@ from PIL import Image
 
 from src.data import select_subset
 from src.edits import EDIT_TYPES, apply_edit, assign_edits
-from src.metrics import (average_precision, mean_ignore_nan, ndcg_at_k, reciprocal_rank,
-                         recall_at_k, semantic_gains)
+from src.metrics import (average_precision, capped_average_precision, mean_ignore_nan, ndcg_at_k,
+                         precision_at_k, reciprocal_rank, recall_at_k, semantic_gains)
 from src.schema import INDEX_KINDS, RERANKERS, SearchRequest
 from src.trec import semantic_grade, write_qrels, write_run
 
@@ -94,6 +94,12 @@ def run_query(engine, task: str, q: EvalQuery, rep: str, index: str, rerank: tup
     return hits[:depth], {s: t1[s] + t2[s] for s in STAGES}
 
 
+def recall_loss(approx_top, exact_top) -> float:
+    """1 - |approx top 10 ∩ exact top 10| / |exact top 10| (0.0 for an empty exact list)."""
+    top, ref = set(approx_top), set(exact_top)
+    return 1 - len(top & ref) / len(ref) if ref else 0.0
+
+
 def _latency(timings: list[dict]) -> dict:
     return {f"{s}_ms": float(np.median([t[s] for t in timings])) for s in STAGES}
 
@@ -125,8 +131,7 @@ def run_config(engine, task: str, queries: list[EvalQuery], rep: str, index: str
         losses = []
         for q, hits in zip(queries, rankings):
             exact, _ = run_query(engine, task, q, rep, "flat", rerank, 10, cfg)
-            top, ref = {d for d, _ in hits[:10]}, {d for d, _ in exact[:10]}
-            losses.append(1 - len(top & ref) / max(len(ref), 1))
+            losses.append(recall_loss([d for d, _ in hits[:10]], [d for d, _ in exact[:10]]))
         extra["recall_loss@10"] = float(np.mean(losses))
     else:
         extra["recall_loss@10"] = 0.0
@@ -161,10 +166,22 @@ def write_semantic_qrels(path: Path, queries: list[dict], gallery: list[dict],
                     f.write(f"{q['image_id']} 0 {rec['image_id']} {grade}\n")
 
 
+def check_capped_depth(cfg: dict) -> int:
+    """eval.capped_ap_k; the ranking must be at least that deep or AP@K would silently be
+    computed on a truncated list."""
+    k = cfg["eval"]["capped_ap_k"]
+    if cfg["search"]["eval_depth"] < k:
+        raise ValueError(f"search.eval_depth ({cfg['search']['eval_depth']}) must be at least "
+                         f"eval.capped_ap_k ({k})")
+    return k
+
+
 def _graded(engine, task, set_name, items, gains_list, threshold, gallery, rep, cfg, runs_dir,
             index, rerank, cats_of=None, query_cats=None):
     """nDCG@10 and AP for queries with a gain per gallery image (gains_list[i] aligned with
     gallery). AP counts gain >= threshold as relevant; a query without any is skipped (nan)."""
+    k_cap = check_capped_depth(cfg)
+    ap_col, map_col = f"ap@{k_cap}_capped", f"map@{k_cap}_capped"
     pos = {r["image_id"]: i for i, r in enumerate(gallery)}
     rankings, extra = run_config(engine, task, items, rep, index, rerank, cfg)
     rows = []
@@ -172,23 +189,46 @@ def _graded(engine, task, set_name, items, gains_list, threshold, gallery, rep, 
         gains = gains_list[i]
         ranked = [gains[pos[d]] for d, _ in hits]
         n_rel = int((gains >= threshold).sum())
-        row = {"qid": q.qid, "ap": average_precision([g >= threshold for g in ranked], n_rel),
-               "ndcg@10": ndcg_at_k(ranked, gains, 10)}
+        rel = [g >= threshold for g in ranked]
+        row = {"qid": q.qid, "ap": average_precision(rel, n_rel),
+               ap_col: capped_average_precision(rel, n_rel, k_cap),
+               "p@10": precision_at_k(rel, 10), "ndcg@10": ndcg_at_k(ranked, gains, 10)}
         if cats_of is not None:  # how many of the query's categories the top 10 cover (MMR)
             covered = set().union(*(cats_of[d] for d, _ in hits[:10])) if hits else set()
             row["coverage@10"] = len(query_cats[i] & covered) / len(query_cats[i])
         rows.append(row)
     mean_ap, skipped = mean_ignore_nan([r["ap"] for r in rows])
+    mean_capped, _ = mean_ignore_nan([r[ap_col] for r in rows])
+    mean_p10, _ = mean_ignore_nan([r["p@10"] for r in rows])
     mean_ndcg, _ = mean_ignore_nan([r["ndcg@10"] for r in rows])
     label = extra["config"]
     if runs_dir is not None:
         write_run(Path(runs_dir) / f"{set_name}_{label}.run", _run_rows([q.qid for q in items],
                                                                         rankings), label)
     summary = {"task": set_name, "representation": rep, "n_queries": len(rows),
-               "n_skipped": skipped, "ndcg@10": mean_ndcg, "map": mean_ap}
+               "n_skipped": skipped, "ndcg@10": mean_ndcg, map_col: mean_capped,
+               "p@10": mean_p10, "map": mean_ap}
     if cats_of is not None:
         summary["coverage@10"] = float(np.mean([r["coverage@10"] for r in rows]))
     return {**summary, **extra}, rows
+
+
+def _semantic_items_gains(queries, gallery, image_root, threshold):
+    gallery_cats = [set(r["categories"]) for r in gallery]
+    items, gains_list = [], []
+    for q in queries:
+        gains = semantic_gains(set(q["categories"]), gallery_cats)
+        ok = {r["image_id"] for r, g in zip(gallery, gains) if g >= threshold}
+        items.append(EvalQuery(str(q["image_id"]), _opener(Path(image_root) / q["file_name"]),
+                               ok.__contains__))
+        gains_list.append(gains)
+    return items, gains_list
+
+
+def semantic_items(queries: list[dict], gallery: list[dict], image_root: Path,
+                   threshold: float) -> list[EvalQuery]:
+    """The semantic query set as EvalQuery items (relevant = graded gain >= threshold)."""
+    return _semantic_items_gains(queries, gallery, image_root, threshold)[0]
 
 
 def evaluate_semantic(engine, queries: list[dict], gallery: list[dict], image_root: Path,
@@ -198,14 +238,7 @@ def evaluate_semantic(engine, queries: list[dict], gallery: list[dict], image_ro
     Qrels are written separately, once, by write_semantic_qrels."""
     _check_index_matches(engine, representation, gallery)
     threshold = cfg["eval"]["semantic_binary_threshold"]
-    gallery_cats = [set(r["categories"]) for r in gallery]
-    items, gains_list = [], []
-    for q in queries:
-        gains = semantic_gains(set(q["categories"]), gallery_cats)
-        ok = {r["image_id"] for r, g in zip(gallery, gains) if g >= threshold}
-        items.append(EvalQuery(str(q["image_id"]), _opener(Path(image_root) / q["file_name"]),
-                               ok.__contains__))
-        gains_list.append(gains)
+    items, gains_list = _semantic_items_gains(queries, gallery, image_root, threshold)
     cats_of = {r["image_id"]: set(r["categories"]) for r in gallery}
     return _graded(engine, "semantic", "semantic", items, gains_list, threshold, gallery,
                    representation, cfg, runs_dir, index, tuple(rerank), cats_of,
@@ -264,11 +297,9 @@ def _similar_means(rows):
             "mrr": float(np.mean([r["rr"] for r in rows]))}
 
 
-def evaluate_similar(engine, gallery: list[dict], image_root: Path, representation: str,
-                     cfg: dict, n: int, runs_dir: Path | None = None, index: str = "flat",
-                     rerank=()) -> tuple[dict, list[dict]]:
-    """Query = synthetic edit of a COCO gallery image; the only relevant result is the original."""
-    _check_index_matches(engine, representation, gallery)
+def similar_items(gallery: list[dict], image_root: Path, cfg: dict,
+                  n: int) -> tuple[list[EvalQuery], list[tuple[int, str]]]:
+    """n edited COCO gallery images as queries, and their (target image id, edit) pairs."""
     coco = [r for r in gallery if r.get("source") != "holidays"]
     originals = select_subset(coco, n, cfg["data"]["seed"])
     items, meta = [], []
@@ -279,6 +310,15 @@ def evaluate_similar(engine, gallery: list[dict], image_root: Path, representati
         target = rec["image_id"]
         items.append(EvalQuery(f"{target}_{edit}", load, lambda d, t=target: d == t))
         meta.append((target, edit))
+    return items, meta
+
+
+def evaluate_similar(engine, gallery: list[dict], image_root: Path, representation: str,
+                     cfg: dict, n: int, runs_dir: Path | None = None, index: str = "flat",
+                     rerank=()) -> tuple[dict, list[dict]]:
+    """Query = synthetic edit of a COCO gallery image; the only relevant result is the original."""
+    _check_index_matches(engine, representation, gallery)
+    items, meta = similar_items(gallery, image_root, cfg, n)
     rankings, extra = run_config(engine, "similar", items, representation, index, tuple(rerank),
                                  cfg)
     rows = []
@@ -341,6 +381,8 @@ def evaluate_holidays(engine, queries: list[dict], gallery: list[dict], represen
 
 
 def per_query_sort_key(row: dict):
-    """Hardest first: lowest AP, else lowest reciprocal rank; nan last."""
-    v = row.get("ap", row.get("rr", 0.0))
+    """Hardest first: lowest capped AP, else AP, else reciprocal rank; nan last."""
+    capped = next((v for k, v in row.items() if k.startswith("ap@") and k.endswith("_capped")),
+                  None)
+    v = capped if capped is not None else row.get("ap", row.get("rr", 0.0))
     return (isinstance(v, float) and math.isnan(v), v)

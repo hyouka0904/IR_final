@@ -13,6 +13,7 @@ from tests.fakes import COLORS, solid, tag_engine
 def cfg():
     cfg = load_config()
     cfg["search"]["eval_depth"] = 4
+    cfg["eval"]["capped_ap_k"] = 4
     cfg["rerank"]["rocchio"]["feedback_depth"] = 2
     cfg["rerank"]["mmr"]["depth"] = 4
     return cfg

@@ -4,7 +4,8 @@ from PIL import Image
 
 from src.config import load_config
 from src.edits import EDIT_TYPES
-from src.evaluate import evaluate_semantic, evaluate_similar, write_semantic_qrels
+from src.evaluate import (check_capped_depth, evaluate_semantic, evaluate_similar,
+                          per_query_sort_key, write_semantic_qrels)
 from src.index import FlatIndex
 from src.pipeline import SearchEngine
 from src.trec import TREC_REL_LEVEL
@@ -82,6 +83,36 @@ def test_semantic_perfect_ranking_scores_one(setup):
     assert summary["n_queries"] == 1 and summary["n_skipped"] == 0
     assert 0 < summary["map"] <= 1
     assert {"embed_ms", "search_ms", "rerank_ms"} <= set(summary)
+
+
+def test_semantic_rows_and_summary_have_capped_ap_and_p10(setup):
+    cfg, engine, _, qdir = setup
+    queries = [_query(qdir, 100, (250, 0, 0), [1])]
+    summary, rows = evaluate_semantic(engine, queries, GALLERY, qdir, "clip", cfg)
+    assert {"ap@100_capped", "p@10"} <= set(rows[0])
+    assert {"map@100_capped", "p@10"} <= set(summary)
+    # gallery has 2 relevant images (1 and 3) and 5 images in total, so capping changes nothing
+    assert summary["map@100_capped"] == pytest.approx(summary["map"])
+    assert summary["p@10"] == pytest.approx(rows[0]["p@10"])
+    assert rows[0]["p@10"] == pytest.approx(2 / 10)
+    assert 0 < summary["map"] <= 1
+
+
+def test_capped_depth_check_rejects_shallow_eval_depth():
+    cfg = load_config()
+    assert check_capped_depth(cfg) == 100
+    cfg["search"]["eval_depth"] = 50
+    with pytest.raises(ValueError, match="search.eval_depth") as err:
+        check_capped_depth(cfg)
+    assert "eval.capped_ap_k" in str(err.value)
+
+
+def test_sort_key_prefers_capped_ap_and_falls_back_to_ap():
+    a = {"ap": 0.01, "ap@100_capped": 0.9}
+    b = {"ap": 0.5, "ap@100_capped": 0.1}
+    assert sorted([a, b], key=per_query_sort_key) == [b, a]
+    c, d = {"ap": 0.3}, {"ap": 0.1}
+    assert sorted([c, d], key=per_query_sort_key) == [d, c]
 
 
 def test_semantic_skips_queries_with_no_relevant(setup):
@@ -189,3 +220,9 @@ def test_semantic_eval_runs_for_fusion(tmp_path):
         s, rows = evaluate_semantic(engine, queries, gallery, qdir, rep, cfg)
         assert s["representation"] == rep and s["n_queries"] == 4
         assert 0 < s["ndcg@10"] <= 1 and len(rows) == 4
+
+
+def test_recall_loss_counts_missing_top10():
+    from src.evaluate import recall_loss
+    assert recall_loss([1, 2, 3], [1, 2, 4]) == pytest.approx(1 / 3)
+    assert recall_loss([1, 2, 3], []) == 0.0
