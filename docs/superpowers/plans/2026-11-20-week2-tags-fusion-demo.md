@@ -153,7 +153,7 @@
 ### Task 6: Evaluation over allowed reps + README leakage note
 
 **Files:**
-- Modify: `scripts/05_evaluate.py` (loop reps × tasks only where rep ∈ `tasks.<task>.allowed` ∩ `engine.available()`; the default `--representations` becomes every available rep), `README.md`, `README.zh-TW.md` (Evaluation section: the leakage note from the spec; Getting started: add `03_tag.py`, `app/app.py`, `06_pairs.py`; Status line)
+- Modify: `scripts/05_evaluate.py` (loop reps × tasks only where rep ∈ `tasks.<task>.allowed` ∩ `engine.available()`; the default `--representations` becomes every available rep), `README.md`, `doc/README.zh-TW.md` (Evaluation section: the leakage note from the spec; Getting started: add `03_tag.py`, `app/app.py`, `06_pairs.py`; Status line)
 - Test: `tests/test_evaluate.py::test_semantic_eval_runs_for_fusion` (engine from Task 5 fixtures → summary has `ndcg@10`, `representation == "fusion"`)
 
 - [ ] Steps 1–4 as usual; then run `python scripts/05_evaluate.py` → Expected: `summary.csv` has 10 rows (7 semantic, 3 similar). Record nDCG@10/mAP for tags, fusion and the nococo pair.
