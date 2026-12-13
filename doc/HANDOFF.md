@@ -112,6 +112,13 @@
   - 報告可用 `results/diagnosis/report.html` 的範例圖；probe 每類別只有約 10 張、COCO 單一類別查詢 6–9 個，結論要說是趨勢。
   - 可選：HNSW 與 cluster pruning 沒有調參。
 
+## 2026-12-13 合併後驗證
+
+- 拉取 PR #3 合併提交 `581781d`。非模型測試 258 項、真實模型測試 3 項均通過，資料與快取檢查 44 通過、手機照片跳過。
+- 以 41,491 張圖庫重建三個 IVF-PQ 索引，各重跑 1,000 題。CLIP、SigLIP、DINOv2 的前十漏找比例依序為 4.20%、3.34%、2.30%。這次重跑的數據另存，原本同機比較仍使用 PR #3 的正式彙總。[驗證結果](../results/ann_tuning/verification_2026-12-13.csv)
+- 另用 11 月排名重算 42 組設定，重跑特徵診斷，產生三個失敗案例與調參圖。[歷史重算](../results/archive/rescore_2026-12-13.csv) · [案例](../results/diagnosis/cases_2026-12-13.csv) · [期末報告](../report.md)
+- 手機評估與正式展示仍需照片及雙人標註，相關項目保留於期末報告。
+
 ## 重要決策
 
 - **data/ 結構與舊 branch 相容**：`data/coco/annotations`、`data/coco/{train2017,val2017}`、`data/holidays/jpg`、`data/datasets/<ds>` 都和舊 branch 一樣，伺服器上已下載的資料可以直接用；舊位置的 `data/coco/annotations_trainval2017.zip` 會自動搬到 zip 版本的位置 `data/annotations_trainval2017.zip`。

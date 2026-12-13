@@ -179,11 +179,11 @@ def probes_stage(cfg):
     for m in manifest:
         with Image.open(pdir / m["file_name"]) as img:
             img = img.convert("RGB")
-            for rep in reps:
-                resp = engine.search(SearchRequest(img, "semantic", depth, rep))
+            for search_rep in reps:
+                resp = engine.search(SearchRequest(img, "semantic", depth, search_rep))
                 ids = [r.image_id for r in resp.results]
                 rows.append({"coco": m["coco"], "category": m["name"], "title": m["title"],
-                             "rep": rep, **probe_scores(ids, gcats, m["coco"], k_cap)})
+                             "rep": search_rep, **probe_scores(ids, gcats, m["coco"], k_cap)})
     write_csv(out / "probes.csv", rows)
     cats = {int(r["category"]): r for r in read_csv(out / "categories.csv")}
     print(f"\n{'category':12s}{'rep':8s}{'probe_ap':>10s}{'probe_ndcg':>12s}{'coco_ap':>10s}"

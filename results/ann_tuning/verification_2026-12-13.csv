@@ -1,0 +1,4 @@
+task,representation,n_queries,n_skipped,ndcg@10,map,coverage@10,config,index,rerank,index_mb,embed_ms,search_ms,rerank_ms,recall_loss@10,recall@1,recall@10,mrr,recall@1_crop,recall@10_crop,mrr_crop,recall@1_rotation,recall@10_rotation,mrr_rotation,recall@1_color,recall@10_color,mrr_color,recall@1_jpeg,recall@10_jpeg,mrr_jpeg,recall@1_blur,recall@10_blur,mrr_blur,map@100_capped,p@10
+semantic,clip,1000,0,0.6791,0.0370,0.9199,clip@ivfpq,ivfpq,,83.8369,12.4450,0.3369,0.0004,0.0420,,,,,,,,,,,,,,,,,,,0.5959,0.7524
+semantic,siglip,1000,0,0.7214,0.0408,0.9316,siglip@ivfpq,ivfpq,,124.8047,24.2689,0.3510,0.0003,0.0334,,,,,,,,,,,,,,,,,,,0.6484,0.8005
+similar,dinov2,1000,0,,,,dinov2@ivfpq,ivfpq,,63.3530,15.8395,0.3532,0.0005,0.0230,0.9920,0.9980,0.9941,0.9750,0.9950,0.9815,0.9850,0.9950,0.9892,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,,

@@ -232,7 +232,7 @@ Runs and qrels are written in TREC format; the metrics themselves are computed i
 
 A configuration is labelled `representation[@index][+reranker…]`, e.g. `fusion`, `clip@hnsw` or `fusion+aqe+mmr`. Rocchio is scored with a simulated user: the set's own relevance judges the top 10 of the first ranking, the query is re-run with that feedback, and the judged results stay where they were (frozen ranking), so only what Rocchio adds below them counts. Its latency includes both rounds.
 
-**Results so far** (full scale: 40,000-image gallery, 1,000 semantic queries; `results/summary.csv`)
+**Results so far** (full scale: 41,491-image gallery, 1,000 semantic queries; `results/summary.csv`)
 
 | Semantic | nDCG@10 | P@10 | mAP | mAP@100 capped |
 |---|---|---|---|---|
@@ -263,7 +263,7 @@ A configuration is labelled `representation[@index][+reranker…]`, e.g. `fusion
 
 **Why mAP alone is not used at 40k.** A semantic query has a median of 1,711.5 relevant gallery images (minimum 81, maximum 23,217), and rankings are 100 deep. Plain AP divides by all R relevant images, so even a perfect top 100 scores at most 100/R, which is 0.058 at the median. That is why every mAP above sits near 0.04 and mostly tracks how common a query's category is. `map@100_capped` divides by min(R, 100) instead: it ranges over 0 to 1 and reflects ranking quality (the default for `eval.capped_ap_k` is 100). `map` stays in `summary.csv` unchanged. `p@10` is the share of relevant results in the top 10.
 
-**ANN indexes** (40,000 images; `recall_loss@10` is the share of the flat top 10 that an index misses; search on one CPU thread)
+**ANN indexes** (41,491 images; `recall_loss@10` is the share of the flat top 10 that an index misses; search on one CPU thread)
 
 | Index | Rep | recall_loss@10 | Index MB | Search ms |
 |---|---|---|---|---|
@@ -300,7 +300,7 @@ So hard queries tend to contain a tiny object, have few relevant images and seve
 | broccoli | 0.882 | 0.785 |
 | boat | 0.517 | 0.619 |
 
-For four categories the clean photos score far higher, which suggests the failures sit in the COCO query photos (clutter, small objects) more than in the category. Boat is the exception: it stays hard even with clean photos. This is a trend, not a proof: there are 10 clean photos against 6 to 9 single-category COCO queries per category, and clean Commons photos are an easier distribution than COCO's. The HTML report (`results/diagnosis/report.html`) is gitignored; the CSVs are kept.
+For four categories the clean photos score far higher, which suggests the failures sit in the COCO query photos (clutter, small objects) more than in the category. Boat is the exception: it stays hard even with clean photos. This is a trend, not a proof: there are 10 clean photos against 6 to 9 single-category COCO queries per category, and clean Commons photos are an easier distribution than COCO's. The diagnostic CLI generates the local HTML report at `results/diagnosis/report.html`. See the published [ranked cases](results/diagnosis/cases_2026-12-13.csv), [probe photo credits](results/diagnosis/probe_sources.csv), and [IVF-PQ verification](results/ann_tuning/verification_2026-12-13.csv).
 
 ## Project layout
 

@@ -34,7 +34,7 @@
 
 ## 快速開始
 
-預設設定跑完整規模：圖庫 40,000 張、語意查詢 1,000 張、相似查詢 1,000 張，外加 INRIA Holidays 的 1,491 張。想先快速試跑，可以把 `configs/default.yaml` 裡的 `data.*` 調成 2,000／200／200。只有抽 embedding（02、03、08）需要 GPU，檢索、評估和 demo 都可以在 CPU 上執行。
+預設設定跑完整規模：圖庫 41,491 張、語意查詢 1,000 張、相似查詢 1,000 張，外加 INRIA Holidays 的 1,491 張。想先快速試跑，可以把 `configs/default.yaml` 裡的 `data.*` 調成 2,000／200／200。只有抽 embedding（02、03、08）需要 GPU，檢索、評估和 demo 都可以在 CPU 上執行。
 
 ### 1. 建立環境
 
@@ -232,7 +232,7 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 
 設定組合的寫法是 `表示[@索引][+重排…]`，例如 `fusion`、`clip@hnsw`、`fusion+aqe+mmr`。Rocchio 用模擬使用者評估：以該查詢集自己的相關性判斷第一次排序的前 10 名，帶著這些回饋重新查詢，已判斷的結果維持原位（frozen ranking），所以只有 Rocchio 在它們之後帶進來的結果會影響分數。延遲包含兩輪查詢。
 
-**目前結果**（完整規模：圖庫 40,000 張、語意查詢 1,000 張；`results/summary.csv`）
+**目前結果**（完整規模：圖庫 41,491 張、語意查詢 1,000 張；`results/summary.csv`）
 
 | 語意任務 | nDCG@10 | P@10 | mAP | mAP@100 封頂 |
 |---|---|---|---|---|
@@ -263,7 +263,7 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 
 **為什麼 4 萬張時不能只看 mAP。** 一個語意查詢的相關圖片數 R 中位數是 1,711.5 張（最少 81、最多 23,217），而排序只有 100 名深。一般的 AP 除以全部 R 張相關圖，所以就算前 100 名全中，最高也只有 100/R，在中位數時是 0.058。這就是上面每個 mAP 都在 0.04 附近、而且主要反映查詢類別有多常見的原因。`map@100_capped` 改除以 min(R, 100)：範圍是 0 到 1，反映的是排序品質（`eval.capped_ap_k` 預設 100）。`map` 照舊留在 `summary.csv`，沒有改。`p@10` 是前 10 名中相關結果的比例。
 
-**ANN 索引**（40,000 張；`recall_loss@10` 是索引漏掉的 flat 前 10 名的比例；搜尋在單一 CPU 執行緒上）
+**ANN 索引**（41,491 張；`recall_loss@10` 是索引漏掉的 flat 前 10 名的比例；搜尋在單一 CPU 執行緒上）
 
 | 索引 | 表示 | recall_loss@10 | 索引 MB | 搜尋 ms |
 |---|---|---|---|---|
@@ -301,6 +301,8 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 | boat | 0.517 | 0.619 |
 
 四個類別的乾淨照片分數高很多，這暗示失敗比較出在 COCO 的查詢照片（雜亂、物件小），而不是類別本身。船是例外：即使照片乾淨還是難。這只是趨勢，不是證明：每個類別只有 10 張乾淨照片，對照 6 到 9 個單一類別的 COCO 查詢，而且 Commons 的乾淨照片本來就比 COCO 的分布容易。HTML 報告（`results/diagnosis/report.html`）不進 git，CSV 會保留。
+
+[診斷案例排名](../results/diagnosis/cases_2026-12-13.csv) · [探針照片來源與授權](../results/diagnosis/probe_sources.csv) · [IVF-PQ 重跑數據](../results/ann_tuning/verification_2026-12-13.csv)
 
 ## 目錄結構
 
