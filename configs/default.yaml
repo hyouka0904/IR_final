@@ -90,15 +90,29 @@ index:                     # scripts/04_build_index.py --index flat cluster ivfp
     leaders: null          # null = round(sqrt(N)) random leaders
     b1: 1                  # each vector joins its b1 nearest leaders
     b2: 4                  # a query scans the followers of its b2 nearest leaders
-  ivfpq:
+  ivfpq:                   # chosen from results/ann_tuning/ivfpq_sweep.csv (scripts/tune_ivfpq.py):
+                           # PQ alone loses 24-52% of the top 10 at any nprobe; refine k 2 brings
+                           # it under 5% for clip, siglip and dinov2. ~0.13 ms is the raw FAISS sweep
+                           # timing; 05's end-to-end search_ms is ~0.4 ms (flat: 4-9 ms there)
     nlist: null            # null = round(sqrt(N))
     m: 32                  # sub-quantizers; divides 384 (DINOv2-S), 512 (CLIP B/32), 768 (SigLIP B/16)
     nbits: 8
     nprobe: 8
+    refine_k_factor: 2     # rerank k*factor PQ candidates with exact vectors; null = off
+                           # (stores the full vectors too: index size ~ flat + PQ codes)
+    overrides: {}          # per-representation values, e.g. siglip: {m: 64, nprobe: 32}
   hnsw:
     m: 32
     ef_construction: 200
     ef_search: 128
+
+ann_tuning:                # scripts/tune_ivfpq.py: IVF-PQ sweep -> results/ann_tuning/ivfpq_sweep.csv
+  nprobe: [8, 16, 32, 64, 128]
+  m: [32, 64]              # nbits and nlist come from index.ivfpq
+  refine_k_factor: [2, 4, 8]   # only with --refine
+  bar: 0.10                # recall_loss@10 a chosen setting must stay under
+  models: {clip: semantic, siglip: semantic, dinov2: similar}   # model: query set
+  out: results/ann_tuning/ivfpq_sweep.csv
 
 rerank:                    # SearchRequest.rerank; works on clip / siglip / dinov2 / fusion*
   aqe:                     # alpha-QE: q' = norm(q + sum_{i<n} max(s_i, 0)^alpha x_i)

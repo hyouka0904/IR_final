@@ -123,7 +123,11 @@ class FaissANNIndex:
         if self.kind == "hnsw":
             self.index.hnsw.efSearch = int(self.params["ef_search"])
         else:
-            self.index.nprobe = int(self.params["nprobe"])
+            faiss.extract_index_ivf(self.index).nprobe = int(self.params["nprobe"])
+            factor = self.params.get("refine_k_factor")
+            # a refined index with a null config factor keeps its stored k_factor
+            if factor and isinstance(self.index, faiss.IndexRefineFlat):
+                self.index.k_factor = float(factor)  # a non-refined index ignores it
 
     @classmethod
     def build(cls, vectors: np.ndarray, ids: np.ndarray, kind: str, params: dict,
@@ -151,6 +155,8 @@ class FaissANNIndex:
                                      faiss.METRIC_INNER_PRODUCT)
             index.train(x)
             params.update(nlist=nlist, nbits=nbits)
+            if params.get("refine_k_factor"):  # rerank k * factor PQ candidates with exact vectors
+                index = faiss.IndexRefineFlat(index)
         else:
             raise ValueError(f"FaissANNIndex kind must be ivfpq or hnsw, got {kind!r}")
         index.add(x)
@@ -190,7 +196,7 @@ class FaissANNIndex:
 
 
 def _search_params(kind: str, params: dict) -> dict:
-    keys = {"hnsw": ("ef_search",), "ivfpq": ("nprobe",), "cluster": ("b2",)}[kind]
+    keys = {"hnsw": ("ef_search",), "ivfpq": ("nprobe", "refine_k_factor"), "cluster": ("b2",)}[kind]
     return {k: params[k] for k in keys if k in params}
 
 
@@ -305,23 +311,44 @@ class ClusterPruningIndex:
                    [f.tolist() for f in followers], merged)
 
 
+def index_params(cfg: dict, kind: str, rep: str | None = None) -> dict:
+    """cfg['index'][kind] without 'overrides', updated with the override for representation rep.
+    Raises ValueError for an override naming an unknown representation or parameter."""
+    from src.pipeline import DENSE  # lazy: pipeline imports this module
+    section = dict(cfg.get("index", {}).get(kind) or {})
+    overrides = section.pop("overrides", None) or {}
+    allowed = set(section) | ({"refine_k_factor"} if kind == "ivfpq" else set())
+    for name, values in overrides.items():
+        if name not in DENSE:
+            raise ValueError(f"index.{kind}.overrides: unknown representation {name!r}; "
+                             f"expected one of {DENSE}")
+        for key in values:
+            if key not in allowed:
+                raise ValueError(f"index.{kind}.overrides.{name}: unknown parameter {key!r}; "
+                                 f"expected one of {sorted(allowed)}")
+    if rep is not None and rep in overrides:
+        section.update(overrides[rep])
+    return section
+
+
 def build_index(kind: str, vectors: np.ndarray, ids: np.ndarray, metric: str, cfg: dict,
-                seed: int = 0):
-    """Build any index kind with its parameters from cfg['index']."""
+                seed: int = 0, rep: str | None = None):
+    """Build any index kind with its parameters from cfg['index'] (per-rep overrides applied)."""
     if kind == "flat":
         return FlatIndex.build(vectors, ids, metric)
     if kind == "cluster":
-        return ClusterPruningIndex.build(vectors, ids, cfg["index"]["cluster"], seed, metric)
+        return ClusterPruningIndex.build(vectors, ids, index_params(cfg, "cluster", rep), seed,
+                                         metric)
     if kind in ("ivfpq", "hnsw"):
-        return FaissANNIndex.build(vectors, ids, kind, cfg["index"][kind], metric)
+        return FaissANNIndex.build(vectors, ids, kind, index_params(cfg, kind, rep), metric)
     raise ValueError(f"index kind must be one of {INDEX_KINDS}, got {kind!r}")
 
 
-def load_index(directory: Path, cfg: dict | None = None):
+def load_index(directory: Path, cfg: dict | None = None, rep: str | None = None):
     """Load any saved index; meta.json without a kind is a flat index (the week-1 layout)."""
     directory = Path(directory)
     kind = json.loads((directory / "meta.json").read_text()).get("kind", "flat")
-    params = (cfg or {}).get("index", {}).get(kind)
+    params = index_params(cfg, kind, rep) if cfg else None
     if kind == "flat":
         return FlatIndex.load(directory)
     if kind == "cluster":

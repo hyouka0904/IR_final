@@ -1,3 +1,4 @@
+import faiss
 import numpy as np
 import pytest
 
@@ -91,3 +92,77 @@ def test_week1_flat_cache_still_loads(tmp_path):
     v, ids = _gallery(n=50)
     FlatIndex.build(v, ids, "ip").save(tmp_path)  # meta.json has no "kind"
     assert isinstance(load_index(tmp_path), FlatIndex)
+
+
+# --- per-model IVF-PQ parameters and the refine option ---
+
+def _cfg_with(overrides=None, **ivfpq):
+    base = {"nlist": 16, "m": 8, "nbits": 8, "nprobe": 4, "refine_k_factor": None,
+            "overrides": overrides or {}}
+    base.update(ivfpq)
+    return {"index": {"ivfpq": base}}
+
+
+def test_index_params_applies_override_for_one_rep():
+    from src.index import index_params
+    cfg = _cfg_with({"siglip": {"m": 64, "nprobe": 32}})
+    sig, clip = index_params(cfg, "ivfpq", "siglip"), index_params(cfg, "ivfpq", "clip")
+    assert (sig["m"], sig["nprobe"]) == (64, 32)
+    assert (clip["m"], clip["nprobe"]) == (8, 4)
+    assert "overrides" not in sig and "overrides" not in clip
+
+
+def test_index_params_rejects_unknown_override_key():
+    from src.index import index_params
+    with pytest.raises(ValueError, match="npobe"):
+        index_params(_cfg_with({"clip": {"npobe": 4}}), "ivfpq", "clip")
+
+
+def test_index_params_rejects_unknown_rep():
+    from src.index import index_params
+    with pytest.raises(ValueError, match="clipp"):
+        index_params(_cfg_with({"clipp": {"m": 64}}), "ivfpq", "clip")
+
+
+def _overlap(a, b):
+    return sum(len(set(x) & set(y)) for x, y in zip(a, b))
+
+
+def test_refined_ivfpq_recovers_exact_top10():
+    v, ids = _gallery(2000, 64)
+    q = v[:20]
+    flat = build_index("flat", v, ids, "ip", CFG).search(q, 10)[1]
+    # factor 200 makes the candidate pool the whole gallery (k * 200 >= 2000), so this checks that
+    # the refine step reranks exactly; factor 8 is used for the relative comparison below
+    refined = build_index("ivfpq", v, ids, "ip", _cfg_with(nlist=16, nprobe=16, refine_k_factor=200))
+    assert isinstance(refined.index, faiss.IndexRefineFlat)
+    got = refined.search(q, 10)[1]
+    assert all(set(a) == set(b) for a, b in zip(got, flat))
+    low = build_index("ivfpq", v, ids, "ip", _cfg_with(nlist=16, nprobe=1, refine_k_factor=8))
+    plain = build_index("ivfpq", v, ids, "ip", _cfg_with(nlist=16, nprobe=1))
+    assert isinstance(low.index, faiss.IndexRefineFlat)
+    assert not isinstance(plain.index, faiss.IndexRefineFlat)
+    assert _overlap(low.search(q, 10)[1], flat) >= _overlap(plain.search(q, 10)[1], flat)
+
+
+def test_refined_ivfpq_save_load_and_add(tmp_path):
+    v, ids = _gallery(2000, 64)
+    cfg = _cfg_with(nlist=16, nprobe=16, refine_k_factor=8)
+    build_index("ivfpq", v, ids, "ip", cfg).save(tmp_path)
+    loaded = load_index(tmp_path, cfg, "clip")
+    assert isinstance(loaded.index, faiss.IndexRefineFlat)
+    assert loaded.index.k_factor == 8
+    new = np.random.default_rng(5).standard_normal((1, 64)).astype(np.float32)
+    new /= np.linalg.norm(new)
+    loaded.add(new, np.array([99999]))
+    assert loaded.search(new, 3)[1][0][0] == 99999
+
+
+def test_load_index_uses_rep_override_nprobe(tmp_path):
+    import faiss
+    v, ids = _gallery(2000, 64)
+    cfg = _cfg_with(nlist=16, nprobe=4)
+    build_index("ivfpq", v, ids, "ip", cfg).save(tmp_path)
+    cfg = _cfg_with({"clip": {"nprobe": 16}}, nlist=16, nprobe=4)
+    idx = load_index(tmp_path, cfg, "clip")
+    assert faiss.extract_index_ivf(idx.index).nprobe == 16
