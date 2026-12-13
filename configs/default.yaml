@@ -190,3 +190,83 @@ pairs:                     # same-subject photo pairs (scripts/06_pairs.py)
     hue_shift: 0.08
     saturation: 1.5
     jpeg_quality: 20
+
+diagnosis:                 # scripts/diagnose.py: why are some semantic queries hard?
+  dir: results/diagnosis
+  representation: fusion   # the configuration under diagnosis
+  cross_check: [clip, siglip, dinov2]   # hard_for_<rep>: also in that rep's bottom n_hard
+  n_hard: 50               # the hardest queries compared with the rest
+  probe_dir: data/diagnosis  # probe photos + manifest.json (queries only, never in the gallery)
+  commons_api: https://commons.wikimedia.org/w/api.php
+  width: 960               # probe thumbnail width (a standard Wikimedia size; originals get rate limited)
+  probes:                  # hand-picked Commons photos (one clear instance, little else); queries only
+    - coco: 17
+      name: cat
+      commons: ["Category:Quality images of cats"]
+      titles:
+        - "File:20160729 - Stray cat - Mandalay Hill - Mandalay, Myanmar - 5862.jpg"
+        - "File:Cat in Piran, Slovenia, 20240504 1600 8594.jpg"
+        - "File:CatWithOcularProsthetic.jpeg"
+        - "File:Chartreux-cat-edouard-marie.jpg"
+        - "File:Colossus the Cat 2.JPG"
+        - "File:Gato (2) REFON.jpg"
+        - "File:Gatta randagia Livorno.JPG"
+        - "File:Golden tabby and white kitten n01.jpg"
+        - "File:Kittyply edit1.jpg"
+        - "File:Бишкек, кот в траве на Элебесова.jpg"
+    - coco: 21
+      name: cow
+      commons: ["Category:Quality images of cattle"]
+      titles:
+        - "File:Bos taurus.003 - San Emiliano (Leon).jpg"
+        - "File:Bull feeding in Capileira, Sierra Nevada National Park (DSCF5559).jpg"
+        - "File:Close-up photograph of a calf's head looking at the viewer with pricked ears in Don Det Laos.jpg"
+        - "File:Cow along the RAVeL 5 L38 in Thimister-Clermont, Belgium (DSCF6054).jpg"
+        - "File:Cow licking her nose in Capileira, Sierra Nevada National Park (DSCF5527).jpg"
+        - "File:Flumserberg (Schweiz) -- 2011 -- 1525.jpg"
+        - "File:Jielbeaumadier veau madrid 2014.jpeg"
+        - "File:Rød dansk malkerace RDM.jpg"
+        - "File:Vaca rubia galega, Cervo, Lugo 01.JPG"
+        - "File:Vaches Parc Town Moor Newcastle Tyne 14.jpg"
+    - coco: 9
+      name: boat
+      commons: ["Category:Quality images of boats"]
+      titles:
+        - "File:2016 Prowincja Krabi, Ko Ngai (17).jpg"
+        - "File:2016 Prowincja Krabi, Łodzie w przystani Noppharat Thara (11).jpg"
+        - "File:Angelochori 03.jpg"
+        - "File:Baggerwerkzaamheden op de Langwarder Wielen (in 2018) 72.jpg"
+        - "File:Boat on Baengmagang River 01.jpg"
+        - "File:Careening of a pirogue on a beach of the Mekong under colorful sky at sunset near Don Det Laos.jpg"
+        - "File:Ko Phi Phi Don (18).jpg"
+        - "File:Phayao - Small rowing boat moored on shores of Phayao Lake Jan 2024.jpg"
+        - "File:Puerto de Setúbal, Portugal, 2012-05-11, DD 04.JPG"
+        - "File:Ton Sai Beach 12.jpg"
+    - coco: 16
+      name: bird
+      commons: ["Category:Quality images of Passer domesticus", "Category:Quality images of Turdus merula", "Category:Quality images of Parus major", "Category:Quality images of Anas platyrhynchos", "Category:Quality images of Ardea cinerea"]
+      titles:
+        - "File:House sparrow (Passer domesticus) male 2.jpg"
+        - "File:Passer domesticus - ESC Toulouse - 2012-06-13.jpg"
+        - "File:Passer of France on a beam of wood.jpg"
+        - "File:Common Blackbird.jpg"
+        - "File:Turdus merula 1294.jpg"
+        - "File:Great tit (00308).jpg"
+        - "File:Great tit - Parus major.jpg"
+        - "File:Anas platyrhynchos.001 - Burela.jpg"
+        - "File:Male duck.jpg"
+        - "File:Grey heron 2022 03 18 02.jpg"
+    - coco: 56
+      name: broccoli
+      commons: ["Category:Broccoli"]
+      titles:
+        - "File:Broccoli 3.jpg"
+        - "File:Broccoli in a firm of West Bengal 01.jpg"
+        - "File:Broccoli3.jpg"
+        - "File:BrocolisDSC2325.jpg"
+        - "File:Choux Brocoli ClJ Weber (23594884971).jpg"
+        - "File:Green Broccoli Vegetable on Brown Wooden Table.jpg"
+        - "File:Organic broccali (8078101567).jpg"
+        - "File:Purple sprouting broccoli (explored) - Flickr - conall...jpg"
+        - "File:Starr-070730-7887-Brassica oleracea var botrytis-florets-Foodland Pukalani-Maui (24595065560).jpg"
+        - "File:Brassica oleracea var. italica (2276097250).jpg"
