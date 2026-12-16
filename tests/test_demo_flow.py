@@ -120,3 +120,31 @@ def test_query_truth_for_a_loaded_evaluation_query(state, data):  # noqa: F811
     t = query_truth(state, 77)
     assert t.kind == "semantic" and t.categories == (1, 3) and "77" in t.note
     assert query_truth(state, None) is None and query_truth(state, 5) is None
+
+
+# ---- Rocchio: feedback simulated from the known answer, as in the evaluation ----------------
+
+def test_rocchio_row_uses_feedback_from_the_known_answer(state, data):  # noqa: F811
+    truth = Truth("semantic", categories=(1,))
+    [row] = compare_search(state, solid(COLORS[1]), "semantic", ["clip+rocchio"], 3, truth)
+    assert "feedback" in row["header"] and "1 relevant" in row["header"]
+    assert row["items"] and row["flow"] is not None and row["flow"]["base"] == "clip"
+
+
+def test_rocchio_row_without_an_answer_asks_for_feedback(state):  # noqa: F811
+    [row] = compare_search(state, solid(COLORS[1]), "semantic", ["clip+rocchio"], 3)
+    assert row["header"].startswith("⚠") and "feedback" in row["header"]
+    assert row["items"] == [] and row["score"] is None
+
+
+def test_given_feedback_is_used_as_is(state):  # noqa: F811
+    [row] = compare_search(state, solid(COLORS[1]), "semantic", ["clip+rocchio"], 3,
+                           feedback=([2], [1]))
+    assert not row["header"].startswith("⚠") and "simulated" not in row["header"]
+    assert row["flow"] is not None
+
+
+def test_rocchio_is_offered_with_the_other_re_rankers(state):  # noqa: F811
+    from src.demo import compare_choices
+    assert "clip+rocchio" in compare_choices(state, "semantic")
+    assert "dinov2+rocchio" in compare_choices(state, "similar")

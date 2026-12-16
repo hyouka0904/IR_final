@@ -309,8 +309,16 @@ def _judge(state: DemoState, truth: Truth | None, results) -> tuple[list[str], s
 
 def _compare_row(state: DemoState, image, task: str, label: str, k: int,
                  truth: Truth | None, feedback=None) -> dict:
+    note = None
     try:
         rep, index, rerank = parse_config(label)
+        if "rocchio" in rerank and feedback is None:
+            if truth is None:
+                return {"label": label, "items": [], "score": None, "flow": None,
+                        "header": f"⚠ **{label}**: Rocchio needs feedback. Pick an example with "
+                                  f"a known answer (the feedback is then simulated from it, as "
+                                  f"in the evaluation), or mark results in the Search tab."}
+            feedback, note = _simulated_feedback(state, image, task, rep, index, rerank, truth)
         with state.lock:
             resp = state.engine.search(SearchRequest(image, task, int(k), rep, index=index,
                                                      rerank=rerank, feedback=feedback))
@@ -325,11 +333,34 @@ def _compare_row(state: DemoState, image, task: str, label: str, k: int,
         [f"search {resp.timings_ms['search']:.1f} ms"]
     if rerank:
         parts.append(f"re-rank {resp.timings_ms['rerank']:.1f} ms")
-    parts += list(resp.notes)
+    parts += ([note] if note else []) + list(resp.notes)
     flow = _rerank_flow(state, image, task, rep, index, rerank, label, results, prefixes,
                         summary, truth) if rerank and results else None
     return {"label": label, "items": items, "header": " · ".join(parts), "score": score,
             "flow": flow}
+
+
+def _relevant(state: DemoState, truth: Truth, image_id: int) -> bool:
+    if truth.kind == "semantic":
+        gain = state.gains_for(truth.categories).get(image_id, 0.0)
+        return gain >= state.cfg["eval"]["semantic_binary_threshold"]
+    return image_id in truth.targets
+
+
+def _simulated_feedback(state: DemoState, image, task: str, rep: str, index: str, rerank,
+                        truth: Truth) -> tuple[tuple[list[int], list[int]], str]:
+    """Rocchio feedback as in the evaluation: the top rerank.rocchio.feedback_depth results
+    (before Rocchio) judged by the known answer. ((relevant, not relevant), note)."""
+    n = int(state.cfg["rerank"]["rocchio"]["feedback_depth"])
+    others = tuple(r for r in rerank if r != "rocchio")
+    with state.lock:
+        resp = state.engine.search(SearchRequest(image, task, n, rep, index=index, rerank=others))
+    ids = [r.image_id for r in resp.results]
+    rel = [i for i in ids if _relevant(state, truth, i)]
+    nonrel = [i for i in ids if i not in set(rel)]
+    note = (f"feedback simulated from the known answer: {len(rel)} relevant, {len(nonrel)} not "
+            f"in the top {len(ids)}")
+    return (rel, nonrel), note
 
 
 def _diversity(state: DemoState, rep: str, ids: list[int]) -> float | None:
@@ -421,13 +452,13 @@ def _runnable(state: DemoState, task: str, label: str) -> bool:
 
 def compare_choices(state: DemoState, task: str) -> list[str]:
     """Configurations the Compare tab offers for `task`: each representation, its built ANN
-    indexes and its automatic re-rankers (Rocchio needs marked results, so it is left out)."""
+    indexes and its re-rankers. Rocchio rows need feedback: simulated from a known answer."""
     out = []
     for rep in reps_for_task(state.cfg, state.engine.available(), task):
         out.append(rep)
         out += [f"{rep}@{kind}" for kind in state.engine.index_kinds(rep)[1:]]
         if state.engine.can_rerank(rep):
-            out += [f"{rep}+aqe", f"{rep}+mmr"]
+            out += [f"{rep}+aqe", f"{rep}+mmr", f"{rep}+rocchio"]
     return out
 
 

@@ -189,16 +189,17 @@ demo:                      # app/app.py (Gradio)
     user_photos: 12        # recently added photos shown under 'Add photos'
     presets:               # one button each; configurations this gallery cannot run are skipped
       - {name: Representations, task: semantic, configs: [siglip, clip, fusion, tags, dinov2, phash]}
-      - {name: Fusion and re-ranking, task: semantic, configs: [clip, tags, fusion, fusion+aqe, fusion+mmr]}
+      - {name: Fusion and re-ranking, task: semantic, configs: [clip, tags, fusion, fusion+aqe, fusion+mmr, fusion+rocchio]}
       - {name: Indexes, task: semantic, configs: [clip, clip@cluster, clip@ivfpq, clip@hnsw]}
       - {name: Similar search, task: similar, configs: [dinov2, siglip, clip, phash]}
-      - {name: Similar re-ranking, task: similar, configs: [dinov2, dinov2+aqe, dinov2+mmr]}
+      - {name: Similar re-ranking, task: similar, configs: [dinov2, dinov2+aqe, dinov2+mmr, dinov2+rocchio]}
   examples:                # one button each in the Compare tab; picked from results/per_query
     # kind: semantic_query | box_query (crop: true = cut to the object box) | gallery (edit:
     # one of the similar-task edits) | holidays_query; preset: the configurations to compare
     - {label: Busy street photo, kind: semantic_query, image_id: 67213, task: semantic, preset: Representations}
     - {label: "Find the dog: full photo", kind: box_query, image_id: 67213, task: semantic, preset: Fusion and re-ranking}
     - {label: "Find the dog: cropped", kind: box_query, image_id: 67213, crop: true, task: semantic, preset: Fusion and re-ranking}
+    - {label: Re-ranking with feedback, kind: semantic_query, image_id: 243204, task: semantic, preset: Fusion and re-ranking}
     - {label: Rotated copy, kind: gallery, image_id: 265748, edit: rotation, task: similar, preset: Similar search}
     - {label: Holidays re-shot scene, kind: holidays_query, image_id: 500131700, task: similar, preset: Similar search}
 

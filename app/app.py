@@ -85,7 +85,9 @@ LEGEND = {"semantic": "✓ relevant · ✗ not relevant (shares the query's COCO
                       "the evaluation) · 🏆 most relevant results",
           "similar": "★ target image · 🏆 target ranked highest"}
 FLOW_NOTE = ("Re-ranked rows show the top results before re-ranking (top strip) and after "
-             "(bottom strip); each line joins a photo's old place to its new one.")
+             "(bottom strip); each line joins a photo's old place to its new one. Rocchio rows "
+             "use the known answer to judge the top results as feedback, then show the re-run "
+             "ranking (the evaluation keeps the judged top results frozen instead).")
 TASKS = ("semantic", "similar")
 
 
