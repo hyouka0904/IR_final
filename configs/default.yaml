@@ -193,15 +193,32 @@ demo:                      # app/app.py (Gradio)
       - {name: Indexes, task: semantic, configs: [clip, clip@cluster, clip@ivfpq, clip@hnsw]}
       - {name: Similar search, task: similar, configs: [dinov2, siglip, clip, phash]}
       - {name: Similar re-ranking, task: similar, configs: [dinov2, dinov2+aqe, dinov2+mmr, dinov2+rocchio]}
-  examples:                # one button each in the Compare tab; picked from results/per_query
-    # kind: semantic_query | box_query (crop: true = cut to the object box) | gallery (edit:
-    # one of the similar-task edits) | holidays_query; preset: the configurations to compare
-    - {label: Busy street photo, kind: semantic_query, image_id: 67213, task: semantic, preset: Representations}
-    - {label: "Find the dog: full photo", kind: box_query, image_id: 67213, task: semantic, preset: Fusion and re-ranking}
-    - {label: "Find the dog: cropped", kind: box_query, image_id: 67213, crop: true, task: semantic, preset: Fusion and re-ranking}
-    - {label: Re-ranking with feedback, kind: semantic_query, image_id: 243204, task: semantic, preset: Fusion and re-ranking}
-    - {label: Rotated copy, kind: gallery, image_id: 265748, edit: rotation, task: similar, preset: Similar search}
-    - {label: Holidays re-shot scene, kind: holidays_query, image_id: 500131700, task: similar, preset: Similar search}
+  examples:                # Compare tab: one group of buttons per feature to show; each
+    # button loads a photo with a known answer and compares at once (picked from
+    # results/per_query). kind: semantic_query | box_query (crop: true = cut to the object box)
+    # | gallery (edit: one of the similar-task edits) | holidays_query; task: the view shown;
+    # preset: the configurations to compare
+    - feature: "Semantic vs similar: what counts as a match"
+      note: "One search runs both tasks: switch Show to see the other view of the same photo."
+      examples:
+        - {label: Re-shot landmark, kind: holidays_query, image_id: 500131700, task: similar, preset: Similar search}
+        - {label: Busy street photo, kind: semantic_query, image_id: 67213, task: semantic, preset: Representations}
+    - feature: "Crop: say which object you mean"
+      note: "The dog is a small part of a busy photo. Load the full photo, then crop it to the dog in the editor and Compare, or load the cropped one."
+      examples:
+        - {label: Full photo, kind: box_query, image_id: 67213, task: semantic, preset: Representations}
+        - {label: Cropped to the dog, kind: box_query, image_id: 67213, crop: true, task: semantic, preset: Representations}
+    - feature: "Re-ranking: alpha-QE, MMR, Rocchio"
+      note: "Each re-ranked row is drawn against the ranking before re-ranking."
+      examples:
+        - {label: Semantic, kind: semantic_query, image_id: 243204, task: semantic, preset: Fusion and re-ranking}
+        - {label: Similar, kind: holidays_query, image_id: 500119100, task: similar, preset: Similar re-ranking}
+    - feature: "Edits: neural models vs pHash"
+      note: "The same gallery photo, edited as the similar-task queries are: the original is the target."
+      examples:
+        - {label: Rotated, kind: gallery, image_id: 265748, edit: rotation, task: similar, preset: Similar search}
+        - {label: Cropped, kind: gallery, image_id: 265748, edit: crop, task: similar, preset: Similar search}
+        - {label: Blurred, kind: gallery, image_id: 265748, edit: blur, task: similar, preset: Similar search}
 
 pairs:                     # same-subject photo pairs (scripts/06_pairs.py)
   dir: data/pairs          # <name>/gallery.<ext> + <name>/query.<ext>

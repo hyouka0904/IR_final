@@ -196,3 +196,34 @@ def test_the_gradio_upload_route_uses_the_safe_move():
 
     import app.app as app_module
     assert gradio.routes.move_uploaded_files_to_cache is app_module.move_uploads_keeping_cached
+
+
+def test_examples_are_grouped_by_the_feature_they_show():
+    from src.demo import example_groups
+    cfg = {"demo": {"examples": [
+        {"feature": "Crop", "note": "say which object", "examples": [
+            {"label": "Full", "kind": "box_query", "image_id": 1, "task": "semantic"},
+            {"label": "Cropped", "kind": "box_query", "image_id": 1, "task": "semantic",
+             "crop": True}]},
+        {"feature": "Edits", "examples": [
+            {"label": "Rotated", "kind": "gallery", "image_id": 2, "task": "similar"}]},
+        {"label": "Loose", "kind": "gallery", "image_id": 3, "task": "similar"}]}}
+    groups = example_groups(cfg)
+    assert [(g["feature"], g["note"], [e["label"] for e in g["examples"]]) for g in groups] == [
+        ("Crop", "say which object", ["Full", "Cropped"]),
+        ("Edits", "", ["Rotated"]),
+        ("Other examples", "", ["Loose"])]
+    assert example_groups({"demo": {}}) == []
+
+
+def test_every_configured_example_names_a_preset_and_a_kind_the_demo_knows():
+    from src.config import load_config
+    from src.demo import example_groups
+    cfg = load_config()
+    presets = {p["name"] for p in cfg["demo"]["compare"]["presets"]}
+    groups = example_groups(cfg)
+    assert groups and all(g["examples"] for g in groups)
+    for ex in (ex for g in groups for ex in g["examples"]):
+        assert ex["kind"] in {"semantic_query", "box_query", "gallery", "holidays_query"}
+        assert ex["task"] in {"semantic", "similar"}
+        assert "preset" not in ex or ex["preset"] in presets

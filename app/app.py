@@ -27,7 +27,7 @@ from src.evaluate import config_label  # noqa: E402
 from src.schema import RERANKERS  # noqa: E402
 from src.demo import (EDIT_TYPES, DemoState, _abs, add_handler,  # noqa: E402
                       add_photos, after_upload, apply_demo_edit, compare_both, compare_choices,
-                      compare_search, hard_queries, query_truth, user_photos,
+                      compare_search, example_groups, hard_queries, query_truth, user_photos,
                       hard_queries_header, hard_queries_label, load_example, preset_configs,
                       query_image_path, reps_for_task, run_search)
 
@@ -98,7 +98,8 @@ def compare_tab(state: DemoState) -> None:
     ccfg = cfg["demo"]["compare"]
     n_rows, k = int(ccfg["max_rows"]), int(ccfg["k"])
     presets = ccfg["presets"]
-    examples = cfg["demo"].get("examples") or []
+    groups = example_groups(cfg)  # the examples, one group per feature they show
+    examples = [ex for g in groups for ex in g["examples"]]
     echo_s = cfg["demo"]["upload_echo_s"]
 
     def first_preset(task_v):
@@ -123,12 +124,16 @@ def compare_tab(state: DemoState) -> None:
             gr.Markdown("Presets")
             with gr.Row():
                 preset_btns = [gr.Button(p["name"], size="sm") for p in presets]
-            if examples:
-                gr.Markdown("Examples (load and compare)")
-                with gr.Row():
-                    example_btns = [gr.Button(ex["label"], size="sm") for ex in examples]
-            else:
-                example_btns = []
+            example_btns = []
+            if groups:
+                gr.Markdown("### Examples by feature\nEach button loads a photo with a known "
+                            "answer and compares at once.")
+            for g in groups:
+                with gr.Column(variant="panel"):
+                    gr.Markdown(f"**{g['feature']}**" + (f"  \n{g['note']}" if g["note"] else ""))
+                    with gr.Row():
+                        example_btns += [gr.Button(ex["label"], size="sm")
+                                         for ex in g["examples"]]
             gr.Markdown("Edit the photo as the similar-task queries are edited")
             with gr.Row():
                 edit_btns = [gr.Button(e, size="sm") for e in EDIT_TYPES]

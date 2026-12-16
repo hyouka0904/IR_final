@@ -125,7 +125,7 @@
 - 範例從 `results/per_query` 挑：67213 的狗框選前後融合 P@10 0→1；Holidays 500131700 只有 DINOv2 找得到；265748 旋轉後 pHash 找不到。
 - 修了 Windows 上的 Gradio 6.33 問題（main 上就有）：程式把照片放進編輯器後，編輯器會自動重新上傳，Gradio 在背景覆寫內容雜湊相同的快取檔，同時開始的事件會讀到寫一半的檔（`cannot identify image file`），於是載入困難查詢後按 Search 會出錯。`app.py` 改寫 `gradio.routes.move_uploaded_files_to_cache`：目的檔已存在就不覆寫。另外編輯器自動重新上傳時也會觸發 upload 事件，原本會清掉已載入的評估查詢（✓／✗ 標記消失）；改成程式放入照片後 `demo.upload_echo_s` 秒內的 upload 不算新照片。編輯器改存 PNG，按 Compare 的結果和範例自動跑的一致。
 
-- 同日追加：Compare 一次跑語意與相似兩組設定，用 Show 切換顯示；新增「Add photos to the gallery」可一次加入多張照片，加入的照片成為下一張上傳照片的目標；重排的列改畫重排前後的名次變化圖（`src/demo_flow.py`，縮圖走 Gradio 的 `/gradio_api/file=`），搜尋分頁開重排或 Rocchio 時也會顯示。Compare 也有 Rocchio 列：有已知答案時用答案判斷前 10 名當回饋（同評估），顯示重新搜尋的排名（不固定前 10）；新增範例 243204（融合 3/10 → alpha-QE 5/10 → Rocchio 6/10，從 60 題掃出來的）。
+- 同日追加：Compare 一次跑語意與相似兩組設定，用 Show 切換顯示；新增「Add photos to the gallery」可一次加入多張照片，加入的照片成為下一張上傳照片的目標；重排的列改畫重排前後的名次變化圖（`src/demo_flow.py`，縮圖走 Gradio 的 `/gradio_api/file=`），搜尋分頁開重排或 Rocchio 時也會顯示。Compare 也有 Rocchio 列：有已知答案時用答案判斷前 10 名當回饋（同評估），顯示重新搜尋的排名（不固定前 10）；新增範例 243204（融合 3/10 → alpha-QE 5/10 → Rocchio 6/10，從 60 題掃出來的）。範例改依功能分組（語意 vs 相似、裁切、重排、編輯），相似重排用 Holidays 500119100（從 200 題掃出：dinov2 #8、aqe #10、mmr #6、rocchio #2；Rocchio 的模擬回饋包含目標本身，所以升得最多）。
 
 ## 重要決策
 

@@ -515,6 +515,21 @@ def load_example(state: DemoState, ex: dict):
     raise ValueError(f"unknown example kind {kind!r}")
 
 
+def example_groups(cfg: dict) -> list[dict]:
+    """demo.examples as [{feature, note, examples}], one group per feature to show. An entry
+    without `examples` is a single example; consecutive ones share an "Other examples" group."""
+    groups: list[dict] = []
+    for entry in cfg["demo"].get("examples") or []:
+        if "examples" in entry:
+            groups.append({"feature": entry["feature"], "note": entry.get("note", ""),
+                           "examples": list(entry["examples"])})
+        else:
+            if not groups or groups[-1]["feature"] != "Other examples":
+                groups.append({"feature": "Other examples", "note": "", "examples": []})
+            groups[-1]["examples"].append(entry)
+    return groups
+
+
 def apply_demo_edit(state: DemoState, image, edit: str, source: int | None):
     """(edited image, Truth or None, message): the evaluation's edit, applied to the photo on
     screen; the original is the target when it is in the gallery."""
