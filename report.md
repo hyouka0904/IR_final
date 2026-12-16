@@ -222,19 +222,19 @@ SigLIP 的 Holidays mAP 最高（0.8975）。DINOv2 在兩個外部資料集的�
 
 ## 7. Demo 操作畫面
 
-以下為在 Chrome 操作 Gradio demo 的實際畫面。語意比較使用同一張 COCO val2017 照片（ID 67213），並固定 RRF 融合、Flat 索引及前十筆結果。
+以下為在 Chrome 操作新版 Gradio Demo 的實際畫面。上傳、框選及配對操作皆在 Search 分頁完成。語意比較使用同一張 COCO val2017 照片（ID 67213），並固定 RRF 融合、Flat 索引及前十筆結果。
 
 **上傳完整照片。** 上傳後按下 Search。完整照片包含跳躍的狗、人物、車輛與背景，第一名結果是馬。
 
 ![上傳 COCO 完整照片後的語意搜尋結果](results/figures/demo/upload-search.png)
 
-**框選查詢。** 使用編輯器的 Crop 框選右上方的狗。按下 Confirm crop 後重新搜尋，第一名改為狗。框選畫面右側保留按下 Search 前的原圖排名。
+**框選查詢。** 使用編輯器的 Crop 框選右上方的狗。按下 Confirm crop 後重新搜尋，排名改變，第一名的共享標籤包含 dog。框選畫面右側保留按下 Search 前的原圖排名。
 
 ![在編輯器框選右上方的狗，右側仍顯示原圖排名](results/figures/demo/crop-selection.png)
 
-![確認裁切後重新搜尋，第一名改為狗](results/figures/demo/crop-results.png)
+![確認裁切後重新搜尋，呈現更新後的排名](results/figures/demo/crop-results.png)
 
-**配對結果。** 使用合成配對 `synth_120777`。先將原圖加入此次演示的隔離圖庫（ID 1000000000），再上傳編輯圖，以 DINOv2 和 Flat 執行相似搜尋。剛加入的原圖排在第一，介面顯示相似度 0.667。
+**配對結果。** 使用合成配對 `synth_120777`。先將原圖加入此次演示的隔離圖庫（ID 1000000000），再上傳編輯圖，以 DINOv2 和 Flat 執行相似搜尋。剛加入的原圖排在第一，介面顯示相似度 0.676。
 
 ![DINOv2 相似搜尋將加入圖庫的配對原圖排在第一](results/figures/demo/pair-result.png)
 
