@@ -178,6 +178,7 @@ roxford:                   # scripts/08_roxford.py: supplementary ROxford5k / RP
 demo:                      # app/app.py (Gradio)
   host: 127.0.0.1
   port: 7860
+  warmup: true             # run the default semantic encoder in the background
   hard_queries: 20         # lowest-AP@100 (capped) semantic queries listed in the panel
   upload_echo_s: 3         # an editor upload this soon after the demo set the photo is
                            # Gradio echoing it, not a new photo from the user

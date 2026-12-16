@@ -6,13 +6,15 @@ import logging
 import math
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image
 
 from src.config import ROOT, resolve_path
-from src.data import gallery_path, read_manifest
+from src.data import read_manifest
+from src.startup import gallery_files, warm_default
 from src.edits import EDIT_TYPES, apply_edit  # noqa: F401  (EDIT_TYPES: the edit buttons)
 from src.demo_flow import move_summary, rank_flow_html, rank_moves
 from src.evaluate import parse_config
@@ -72,50 +74,64 @@ class DemoState:
         # Gradio runs Search and Add in parallel threads; both touch the same in-memory indexes
         self.lock = threading.Lock()
         self._last_id = None
+        self.warm_status = ""
         self.restore_failed = False
         self.skipped: list[int] = []  # user photos that could not be re-added at startup
 
     @classmethod
     def create(cls, cfg: dict, engine: SearchEngine | None = None, *, background=False) -> "DemoState":
         """Load the cached gallery, then re-add every user photo under its saved id."""
-        engine = engine or SearchEngine.from_cache(cfg, lazy_flat=background)
-        root = resolve_path(cfg, "data")
-        manifest = root / "gallery.json"
-        coco_files = ({r["image_id"]: gallery_path(cfg, r)
-                       for r in read_manifest(manifest)} if manifest.exists() else {})
-        user = UserGallery(_abs(cfg["user"]["dir"]))
-        state = cls(engine, cfg, coco_files, user)
-        if background and state._user_files:
-            # Reserve the search/add lock before publishing state to Gradio.
+        warm = background and engine is None and cfg["demo"].get("warmup", True)
+        engine = engine or SearchEngine.from_cache(cfg, lazy_flat=background, lazy_tags=background)
+        state = cls(engine, cfg, {}, UserGallery(_abs(cfg["user"]["dir"])))
+        if background:
             state.lock.acquire()
-            threading.Thread(target=state._restore_locked, daemon=True).start()
+            threading.Thread(target=state._restore_locked, args=(warm,), daemon=True).start()
         else:
+            state.coco_files = gallery_files(cfg)
             state._restore()
         return state
 
-    def _restore_locked(self):
+    def _restore_locked(self, warm):
         try:
-            self._restore()
+            # Only this thread mutates FAISS, tag indexes and model state.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                files = pool.submit(gallery_files, self.cfg)
+                if warm:
+                    self.warm_status = warm_default(self.engine)
+                try:
+                    self._restore()
+                finally:
+                    self.coco_files = files.result()
         except Exception:
             self.restore_failed = True
-            log.exception("Could not finish restoring user photos")
+            log.exception("Could not finish restoring gallery")
         finally:
             self.lock.release()
 
     def _restore(self):
+        batch = []
+        existing = self.engine.all_ids() if self._user_files else set()
         for image_id, path in list(self._user_files.items()):
             try:
-                restore_photo(self.engine, path, image_id)
+                if image_id in existing:
+                    raise ValueError("duplicate gallery ID")
+                restore_photo(self.engine, path, image_id, batch)
             except (OSError, ValueError) as e:
                 log.warning("skipping user photo %s (%s): %s", image_id, path, e)
                 self.skipped.append(image_id)
                 self._user_files.pop(image_id, None)
+            if len(batch) == 64:
+                self.engine.add_batch(batch)
+                batch.clear()
+        self.engine.add_batch(batch)
 
     def gallery_status(self):
         with self.lock:
             if self.restore_failed:
                 return "Gallery restoration failed. Check the server log."
-            return f"Gallery ready · {len(self._user_files)} user photos · {len(self.skipped)} skipped"
+            return (f"Gallery ready · {len(self._user_files)} user photos · "
+                    f"{len(self.skipped)} skipped{self.warm_status}")
 
     def manifest(self, name: str) -> list[dict]:
         """A manifest under the data dir (gallery.json, queries_*.json), read once; [] if absent."""

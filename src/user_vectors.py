@@ -28,7 +28,7 @@ def _valid(engine, rep, vector):
             and np.isfinite(vector).all())
 
 
-def restore_photo(engine: SearchEngine, path: Path, image_id: int) -> None:
+def restore_photo(engine: SearchEngine, path: Path, image_id: int, batch=None) -> None:
     data = path.read_bytes()
     reps = sorted(engine.image_reps())
     if not reps:
@@ -61,4 +61,7 @@ def restore_photo(engine: SearchEngine, path: Path, image_id: int) -> None:
                 temp.unlink(missing_ok=True)
         except OSError:
             log.warning("Could not persist vectors for %s", image_id, exc_info=True)
-    engine.add_vectors(vectors, image_id)
+    if batch is None:
+        engine.add_vectors(vectors, image_id)
+    else:
+        batch.append((image_id, vectors))

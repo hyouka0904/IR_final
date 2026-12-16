@@ -9,3 +9,6 @@ requests
 pytest
 gradio
 coverage>=7.6
+fastapi
+uvicorn
+httpx

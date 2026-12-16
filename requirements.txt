@@ -10,3 +10,5 @@ pyyaml
 requests
 pytest
 gradio
+fastapi
+uvicorn

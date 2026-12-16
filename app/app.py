@@ -18,6 +18,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# Hugging Face reads its offline flag on import, including indirect Gradio imports.
+if __name__ == "__main__" and "--offline" in sys.argv:
+    os.environ["HF_HUB_OFFLINE"] = "1"
+
 import gradio as gr  # noqa: E402
 import gradio.routes  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -448,8 +452,19 @@ def main():
                     help="user:password login (or the IR_DEMO_AUTH environment variable); "
                          "set it whenever the demo is reachable from other machines")
     ap.add_argument("--share", action="store_true", help="also create a public Gradio link")
+    ap.add_argument("--backend-port", type=int, help="connect to a persistent localhost backend")
+    ap.add_argument("--offline", action="store_true", help="use cached Hugging Face weights only")
+    ap.add_argument("--no-warmup", action="store_true")
     args = ap.parse_args()
-    state = DemoState.create(cfg, background=True)
+    if args.backend_port is not None:
+        if args.offline or args.no_warmup:
+            ap.error("Set --offline and --no-warmup on the backend in split mode")
+        from src.service import RemoteState
+        state = RemoteState(cfg, args.backend_port)
+    else:
+        if args.no_warmup:
+            cfg["demo"]["warmup"] = False
+        state = DemoState.create(cfg, background=True)
     if not state.engine.available():
         print("!! nothing to search yet: run scripts/01_download.py, 02_embed.py, 03_tag.py and "
               "04_build_index.py first")

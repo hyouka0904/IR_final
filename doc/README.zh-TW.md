@@ -353,6 +353,22 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 
 ## Demo
 
+**只開一個終端機**，在專案根目錄執行 `python run.py`。啟動器會自動產生暫時的連線密鑰，啟動本機後端（7861）與 Gradio。看到網址後開啟 http://127.0.0.1:7860，按 Ctrl+C 一起關閉兩個程序。可加 `--offline` 使用本機模型權重、`--no-warmup` 關閉預熱，或加 `--port 8080 --backend-port 8081` 更換連接埠。需要單獨重啟前端時，可使用下方雙終端機模式。
+
+### 啟動與常駐後端
+
+原本的 `python app/app.py` 仍可單獨使用。啟動時會平行準備圖庫路徑快取與預設語意模型。路徑快取存放於 `cache/demo/locations-v1.json`，圖庫清單內容改變時自動重建。預熱只對預設模型執行一次推論，可加 `--no-warmup` 關閉。使用者向量每 64 張一批還原。Tagger 和 BM25 各版本首次使用時載入，並補入先前新增的照片。只有標籤索引時，新增或還原照片也需要載入倒排表檢查 ID。第一次選用新配置時可能需要多等一下。
+
+若要離線載入權重，先在專案根目錄執行 `python -m app.backend --check-weights`。程式會用本機 Hugging Face 快取逐一測試 CLIP、SigLIP、DINOv2，每個模型各做一次推論。缺少權重時先連網補齊，通過後可用 `python app/app.py --offline`。這個選項只控制 Hugging Face 模型存取。
+
+若希望重啟介面時沿用常駐後端，請在同一台主機開兩個終端機，共用專案、設定及圖庫路徑。先用 `python -c "import secrets; print(secrets.token_hex(32))"` 產生一組密鑰。兩個終端機要設定相同的 `IR_BACKEND_TOKEN`（Bash 用 `export IR_BACKEND_TOKEN='…'`，PowerShell 用 `$env:IR_BACKEND_TOKEN='…'`），不要提交密鑰。
+
+1. 第一個終端機執行 `python -m app.backend --offline`，需要連網載入模型時省略 `--offline`。後端只監聽 127.0.0.1:7861。
+2. 第二個終端機執行 `python app/app.py --backend-port 7861`。修改介面後只要重啟這個程序，模型、索引與圖庫會保留在後端。
+3. 變更設定或替換基礎索引後，請重啟兩個程序。同一份可寫入的圖庫只開一個後端。對外開放介面時，仍要使用前述 Gradio 登入保護。
+
+### 介面
+
 Demo 有兩個分頁，簡報時用**比較（Compare）**：
 
 - 選幾組設定（寫法和評估相同：`representation[@index][+reranker]`），同一張照片每組設定顯示一列結果，並附搜尋時間。

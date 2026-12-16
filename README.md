@@ -351,6 +351,22 @@ For four categories the clean photos score far higher, which suggests the failur
 
 ## Demo
 
+**One terminal:** Run `python run.py` at the project root. It generates a temporary API token, starts the local backend on port 7861 and opens the Gradio service at http://127.0.0.1:7860. Press Ctrl+C to stop both. Use `python run.py --offline --no-warmup` for cached weights without preheating. Override ports with `--port 8080 --backend-port 8081`. Use the separate commands below only if you want to restart Gradio independently.
+
+### Startup and persistent backend
+
+The existing single-process command `python app/app.py` still works. It prepares the gallery path cache (`cache/demo/locations-v1.json`, invalidated by the gallery manifest hash) in parallel with a single warm-up inference for the default semantic model. Use `--no-warmup` to conserve memory. User vectors are restored in groups of 64. Each tagger and BM25 index loads on first use, including any photos added before that point. A tags-only gallery also needs its postings to check IDs on insertion. The first request for a new configuration may take longer.
+
+To avoid model downloads, first run `python -m app.backend --check-weights` from the project root. This tests CLIP, SigLIP and DINOv2 with one image each using the local Hugging Face cache. If a model is missing, run the normal online setup for that model. Use `python app/app.py --offline` after verification. This flag controls Hugging Face model access only.
+
+For independent UI restarts, use two terminals on the same machine with the same project, configuration and gallery paths. Generate a secret with `python -c "import secrets; print(secrets.token_hex(32))"`. Set the same `IR_BACKEND_TOKEN` in both shells (`export IR_BACKEND_TOKEN='…'` in Bash or `$env:IR_BACKEND_TOKEN='…'` in PowerShell). Keep it out of Git.
+
+1. Start `python -m app.backend --offline` in the first terminal. Omit `--offline` for online weight loading. The backend listens only on 127.0.0.1:7861.
+2. Start `python app/app.py --backend-port 7861` in the second. Restart only this command after UI changes. The backend keeps the models, indexes and gallery in memory.
+3. Restart both processes after changing configuration or replacing base indexes. Use only one backend per writable gallery. Keep the UI authentication settings above for LAN access.
+
+### Interface
+
 The demo has two tabs. **Compare** is the one to present with:
 
 - Pick several configurations (`representation[@index][+reranker]`, as in the evaluation) and see one row of results per configuration for the same photo, with its search time.

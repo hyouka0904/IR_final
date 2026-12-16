@@ -48,6 +48,7 @@ class SearchEngine:
         self.ann_indexes = dict(ann_indexes or {})  # (rep, kind) -> cluster / ivfpq / hnsw index
         self._index_dirs: dict[tuple[str, str], object] = {}  # built on disk, loaded on first use
         self._added: list[tuple[int, dict[str, np.ndarray]]] = []  # replayed into lazy indexes
+        self._pending_tags: set[str] = set()
         self._known_ids: set[int] | None = None
         self._vectors: dict[str, tuple[np.ndarray, dict[int, int]]] = {}
         self._load_encoders = load_encoders
@@ -55,7 +56,7 @@ class SearchEngine:
 
     @classmethod
     def from_cache(cls, cfg: dict, representations: list[str] | None = None, *,
-                   lazy_flat=False) -> "SearchEngine":
+                   lazy_flat=False, lazy_tags=False) -> "SearchEngine":
         """Load every cached dense index and tag variant (or only those `representations` need).
         Non-flat indexes (cluster / ivfpq / hnsw) are found here and loaded on first use."""
         cache = resolve_path(cfg, "cache")
@@ -67,18 +68,39 @@ class SearchEngine:
         indexes = {r: FlatIndex.load(cache / r / "flat", lazy=lazy_flat) for r in sorted(dense)
                    if (cache / r / "flat" / "meta.json").exists()}
         taggers, tag_indexes = {}, {}
+        pending = set()
         k1, b = cfg["bm25"]["k1"], cfg["bm25"]["b"]
         for v in cfg["tags"]["variants"]:
             if v in variants and (cache / v / "postings.txt").exists():
+                if lazy_tags:
+                    pending.add(v)
+                    continue
                 taggers[v] = Tagger.load(cache / v, cfg)
                 tag_indexes[v] = TagIndex.load(cache / v, k1, b)
         engine = cls(cfg, {}, indexes, load_encoders=True, taggers=taggers, tag_indexes=tag_indexes)
+        engine._pending_tags = pending
         engine._cache = cache
         for rep in indexes:
             for kind in INDEX_KINDS[1:]:
                 if (cache / rep / kind / "meta.json").exists():
                     engine._index_dirs[(rep, kind)] = cache / rep / kind
         return engine
+
+    def ensure_tags(self, variant):
+        """Materialize a sparse variant once, including photos added while it was idle."""
+        if variant not in self._pending_tags:
+            return
+        directory = self._cache / variant
+        tagger = Tagger.load(directory, self.cfg)
+        bm = self.cfg["bm25"]
+        index = TagIndex.load(directory, bm["k1"], bm["b"])
+        for image_id, vectors in self._added:
+            tags = tagger.tag(vectors["clip"])[0]
+            index.add(image_id, [(t, tf) for t, _, tf in tags])
+        self.taggers[variant] = tagger
+        self.tag_indexes[variant] = index
+        self._pending_tags.remove(variant)
+        self._known_ids = None
 
     def encoder(self, rep: str) -> Encoder:
         if rep not in self.encoders and self._load_encoders:
@@ -97,7 +119,8 @@ class SearchEngine:
             if v is None:
                 ok = rep in self.indexes
             else:
-                ok = v in self.taggers and v in self.tag_indexes and self._has_clip_encoder()
+                ok = v in self._pending_tags or (
+                    v in self.taggers and v in self.tag_indexes and self._has_clip_encoder())
                 if rep in _FUSION:
                     ok = ok and "clip" in self.indexes
             if ok:
@@ -143,6 +166,7 @@ class SearchEngine:
         v = tag_variant(rep)
         if v is None:
             return set(int(i) for i in self.indexes[rep].ids)
+        self.ensure_tags(v)
         tag_ids = set(self.tag_indexes[v].ids)
         if rep in _FUSION:
             clip_ids = set(int(i) for i in self.indexes["clip"].ids)
@@ -222,6 +246,7 @@ class SearchEngine:
         rep = req.representation or self.cfg["tasks"][req.task]["representation"]
         self._check(req, rep)
         v = tag_variant(rep)
+        self.ensure_tags(v)
         encoder = self.encoder("clip" if v else rep)  # lazy model load stays out of the timings
         if req.index != "flat":
             self.index_for(vector_line(rep), req.index)  # lazy index load too
@@ -270,6 +295,10 @@ class SearchEngine:
     def _id_set(self) -> set[int]:
         if self._known_ids is not None:
             return self._known_ids
+        # A tags-only gallery has no dense ID sidecar to check for duplicates.
+        if "clip" not in self.indexes:
+            for variant in tuple(self._pending_tags):
+                self.ensure_tags(variant)
         ids = set()
         for index in self.indexes.values():
             ids |= set(int(i) for i in index.ids)
@@ -279,7 +308,7 @@ class SearchEngine:
         return ids
 
     def image_reps(self) -> set[str]:
-        return set(self.indexes) | ({"clip"} if self.taggers else set())
+        return set(self.indexes) | ({"clip"} if self.taggers or self._pending_tags else set())
 
     def encode_image(self, img: Image.Image) -> dict[str, np.ndarray]:
         img = preprocess(img, self.cfg["preprocess"]["max_side"])
@@ -299,16 +328,28 @@ class SearchEngine:
         image_id = int(image_id)
         if image_id in existing:
             raise ValueError(f"image id {image_id} is already in the gallery")
-        for rep, index in self.indexes.items():
-            index.add(vecs[rep], np.array([image_id]))
-        for (rep, _), index in self.ann_indexes.items():
-            if rep in vecs:
-                index.add(vecs[rep], np.array([image_id]))
-        existing.add(image_id)
-        self._added.append((image_id, vecs))
-        self._vectors.clear()  # rebuilt from the flat indexes on next use
-        for v, tagger in self.taggers.items():
-            if v in self.tag_indexes:
-                tags = tagger.tag(vecs["clip"])[0]
-                self.tag_indexes[v].add(image_id, [(t, tf) for t, _, tf in tags])
+        self.add_batch([(image_id, vecs)])
         return image_id
+
+    def add_batch(self, rows: list[tuple[int, dict[str, np.ndarray]]]) -> None:
+        """Keep insertion order, batching flat writes without changing ANN insertion order."""
+        if not rows:
+            return
+        ids = np.array([i for i, _ in rows], dtype=np.int64)
+        existing = self._id_set()
+        if len(set(ids)) != len(ids) or not existing.isdisjoint(ids):
+            raise ValueError("duplicate gallery ids")
+        matrices = {r: np.concatenate([v[r] for _, v in rows]) for r in self.indexes}
+        for rep, index in self.indexes.items():
+            index.add(matrices[rep], ids)
+        for image_id, vecs in rows:
+            for (rep, _), index in self.ann_indexes.items():
+                if rep in vecs:
+                    index.add(vecs[rep], np.array([image_id]))
+            for v, tagger in self.taggers.items():
+                if v in self.tag_indexes:
+                    tags = tagger.tag(vecs["clip"])[0]
+                    self.tag_indexes[v].add(image_id, [(t, tf) for t, _, tf in tags])
+            existing.add(image_id)
+        self._added.extend(rows)
+        self._vectors.clear()
