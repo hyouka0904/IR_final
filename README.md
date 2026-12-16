@@ -351,11 +351,19 @@ For four categories the clean photos score far higher, which suggests the failur
 
 ## Demo
 
+The demo has two tabs. **Compare** is the one to present with:
+
+- Pick several configurations (`representation[@index][+reranker]`, as in the evaluation) and see one row of results per configuration for the same photo, with its search time.
+- **Presets** select the usual comparisons in one click: the representations, fusion and re-ranking, the indexes, and similar search. They are listed under `demo.compare` in the config.
+- **Examples** load a photo with a known answer and compare at once (`demo.examples`): a busy street scene, the dog in it uncropped and cropped, a rotated gallery photo and a re-shot Holidays scene. Semantic rows then mark results ✓ / ✗ and count the relevant ones; similar rows mark the target ★ and give its rank. The best row is marked 🏆.
+- **Edit buttons** apply the evaluation's crop, rotation, color, JPEG or blur edit to the photo on screen. When it came from the gallery, the original becomes the target. **Add to gallery as the target** does the same for your own photo: add it, then upload another photo of the same scene.
+
+The **Search** tab is the single-configuration view:
+
 - Upload a photo, optionally crop it, and switch between **Semantic** and **Similar** search.
 - Pick the **representation**, the **index** (flat or a built approximate index) and **re-ranking** (alpha-QE, MMR).
 - Results appear as a thumbnail grid. Semantic results show the tags they share with the query; the timings line shows the embed / search / re-rank stages.
 - **Rocchio feedback:** mark results as relevant or not relevant and re-run the query.
-- **Compare** runs a second representation side by side on the same photo.
 - **Add this photo to the gallery** (the photo-pair demo): it is searchable at once and kept across restarts, but never enters the evaluation.
 - A **hard queries** panel lists the evaluation queries with the lowest capped AP (AP@100 capped; plain AP for older per-query CSVs); a loaded one marks its results ✓ / ✗ by the evaluation's relevance, for inspecting failures.
 - The **🌓 Light / dark** button switches the theme (remembered by the browser; the OS setting decides until you choose).

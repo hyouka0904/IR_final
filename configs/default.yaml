@@ -179,6 +179,24 @@ demo:                      # app/app.py (Gradio)
   host: 127.0.0.1
   port: 7860
   hard_queries: 20         # lowest-AP@100 (capped) semantic queries listed in the panel
+  upload_echo_s: 3         # an editor upload this soon after the demo set the photo is
+                           # Gradio echoing it, not a new photo from the user
+  compare:                 # the Compare tab: several configurations side by side
+    k: 10                  # results per row
+    max_rows: 8            # configurations shown at once
+    presets:               # one button each; configurations this gallery cannot run are skipped
+      - {name: Representations, task: semantic, configs: [siglip, clip, fusion, tags, dinov2, phash]}
+      - {name: Fusion and re-ranking, task: semantic, configs: [clip, tags, fusion, fusion+aqe, fusion+mmr]}
+      - {name: Indexes, task: semantic, configs: [clip, clip@cluster, clip@ivfpq, clip@hnsw]}
+      - {name: Similar search, task: similar, configs: [dinov2, siglip, clip, phash]}
+  examples:                # one button each in the Compare tab; picked from results/per_query
+    # kind: semantic_query | box_query (crop: true = cut to the object box) | gallery (edit:
+    # one of the similar-task edits) | holidays_query; preset: the configurations to compare
+    - {label: Busy street photo, kind: semantic_query, image_id: 67213, task: semantic, preset: Representations}
+    - {label: "Find the dog: full photo", kind: box_query, image_id: 67213, task: semantic, preset: Fusion and re-ranking}
+    - {label: "Find the dog: cropped", kind: box_query, image_id: 67213, crop: true, task: semantic, preset: Fusion and re-ranking}
+    - {label: Rotated copy, kind: gallery, image_id: 265748, edit: rotation, task: similar, preset: Similar search}
+    - {label: Holidays re-shot scene, kind: holidays_query, image_id: 500131700, task: similar, preset: Similar search}
 
 pairs:                     # same-subject photo pairs (scripts/06_pairs.py)
   dir: data/pairs          # <name>/gallery.<ext> + <name>/query.<ext>

@@ -119,6 +119,12 @@
 - 另用 11 月排名重算 42 組設定，重跑特徵診斷，產生三個失敗案例與調參圖。[歷史重算](../results/archive/rescore_2026-12-13.csv) · [案例](../results/diagnosis/cases_2026-12-13.csv) · [期末報告](../report.md)
 - 手機評估與正式展示仍需照片及雙人標註，相關項目保留於期末報告。
 
+## 2026-12-16 Demo 比較分頁
+
+- 新增 Compare 分頁（`app/app.py` `compare_tab`，邏輯在 `src/demo.py`）：同一張照片一次跑多組設定，一組一列；預設組合與範例放在 `demo.compare`、`demo.examples`。舊的「Compare with another representation」折疊區拿掉。
+- 範例從 `results/per_query` 挑：67213 的狗框選前後融合 P@10 0→1；Holidays 500131700 只有 DINOv2 找得到；265748 旋轉後 pHash 找不到。
+- 修了 Windows 上的 Gradio 6.33 問題（main 上就有）：程式把照片放進編輯器後，編輯器會自動重新上傳，Gradio 在背景覆寫內容雜湊相同的快取檔，同時開始的事件會讀到寫一半的檔（`cannot identify image file`），於是載入困難查詢後按 Search 會出錯。`app.py` 改寫 `gradio.routes.move_uploaded_files_to_cache`：目的檔已存在就不覆寫。另外編輯器自動重新上傳時也會觸發 upload 事件，原本會清掉已載入的評估查詢（✓／✗ 標記消失）；改成程式放入照片後 `demo.upload_echo_s` 秒內的 upload 不算新照片。編輯器改存 PNG，按 Compare 的結果和範例自動跑的一致。
+
 ## 重要決策
 
 - **data/ 結構與舊 branch 相容**：`data/coco/annotations`、`data/coco/{train2017,val2017}`、`data/holidays/jpg`、`data/datasets/<ds>` 都和舊 branch 一樣，伺服器上已下載的資料可以直接用；舊位置的 `data/coco/annotations_trainval2017.zip` 會自動搬到 zip 版本的位置 `data/annotations_trainval2017.zip`。
