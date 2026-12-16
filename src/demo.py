@@ -14,8 +14,9 @@ from PIL import Image
 from src.config import ROOT, resolve_path
 from src.data import gallery_path, read_manifest
 from src.edits import EDIT_TYPES, apply_edit  # noqa: F401  (EDIT_TYPES: the edit buttons)
+from src.demo_flow import move_summary, rank_flow_html, rank_moves
 from src.evaluate import parse_config
-from src.pipeline import SearchEngine
+from src.pipeline import SearchEngine, vector_line
 from src.preprocess import preprocess
 from src.schema import SearchRequest
 
@@ -307,12 +308,12 @@ def _judge(state: DemoState, truth: Truth | None, results) -> tuple[list[str], s
 
 
 def _compare_row(state: DemoState, image, task: str, label: str, k: int,
-                 truth: Truth | None) -> dict:
+                 truth: Truth | None, feedback=None) -> dict:
     try:
         rep, index, rerank = parse_config(label)
         with state.lock:
             resp = state.engine.search(SearchRequest(image, task, int(k), rep, index=index,
-                                                     rerank=rerank))
+                                                     rerank=rerank, feedback=feedback))
     except Exception as e:  # one bad configuration must not stop the others
         msg = str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"
         return {"label": label, "items": [], "header": f"⚠ **{label}**: {msg}", "score": None}
@@ -321,8 +322,62 @@ def _compare_row(state: DemoState, image, task: str, label: str, k: int,
     items = [(str(state.path_of(r.image_id)), f"{p}#{r.rank} · {r.score:.3f}")
              for p, r in zip(prefixes, results)]
     parts = [f"**{label}**"] + ([summary] if summary else []) + \
-        [f"search {resp.timings_ms['search']:.1f} ms"] + list(resp.notes)
-    return {"label": label, "items": items, "header": " · ".join(parts), "score": score}
+        [f"search {resp.timings_ms['search']:.1f} ms"]
+    if rerank:
+        parts.append(f"re-rank {resp.timings_ms['rerank']:.1f} ms")
+    parts += list(resp.notes)
+    flow = _rerank_flow(state, image, task, rep, index, rerank, label, results, prefixes,
+                        summary, truth) if rerank and results else None
+    return {"label": label, "items": items, "header": " · ".join(parts), "score": score,
+            "flow": flow}
+
+
+def _diversity(state: DemoState, rep: str, ids: list[int]) -> float | None:
+    """Mean cosine similarity between the results (lower = more varied), or None."""
+    line = vector_line(rep)
+    if line is None or len(ids) < 2:
+        return None
+    try:
+        v = state.engine.vectors_of(line, ids)
+    except (KeyError, IndexError):  # e.g. a photo added after the vectors were cached
+        return None
+    sims = v @ v.T
+    n = len(ids)
+    return float((sims.sum() - sims.trace()) / (n * (n - 1)))
+
+
+def _rerank_flow(state: DemoState, image, task: str, rep: str, index: str, rerank, label: str,
+                 results, prefixes, summary: str, truth: Truth | None) -> dict | None:
+    """The same search without re-ranking (deep enough to find where new results came from),
+    and how each result moved: {base, before, after, moves, summary, html}."""
+    from src.demo_flow import base_label
+    base = base_label(label)
+    depth = max(int(state.cfg["demo"]["compare"]["flow_depth"]), len(results))
+    try:
+        with state.lock:
+            resp = state.engine.search(SearchRequest(image, task, depth, rep, index=index))
+    except Exception as e:  # the re-ranked row is still shown; only the chart is missing
+        log.warning("rank flow for %s failed: %s", label, e)
+        return None
+    k = len(results)
+    deep = [r for r in resp.results if state.path_of(r.image_id) is not None]
+    top = deep[:k]
+    before_marks, before_summary, _ = _judge(state, truth, top)
+    before = [{"id": r.image_id, "path": str(state.path_of(r.image_id)), "mark": m}
+              for m, r in zip(before_marks, top)]
+    after = [{"id": r.image_id, "path": str(state.path_of(r.image_id)), "mark": m}
+             for m, r in zip(prefixes, results)]
+    moves = rank_moves([r.image_id for r in deep], [r.image_id for r in results], k)
+    text = move_summary(moves)
+    if summary:
+        text += f" · {before_summary} → {summary}"
+    if "mmr" in rerank:
+        d0 = _diversity(state, rep, [r.image_id for r in top])
+        d1 = _diversity(state, rep, [r.image_id for r in results])
+        if d0 is not None and d1 is not None:
+            text += f" · mean similarity between results {d0:.2f} → {d1:.2f} (lower = more varied)"
+    return {"base": base, "before": before, "after": after, "moves": moves, "summary": text,
+            "html": rank_flow_html(before, after, moves, base, label)}
 
 
 def mark_best(rows: list[dict]) -> None:
@@ -336,12 +391,22 @@ def mark_best(rows: list[dict]) -> None:
 
 
 def compare_search(state: DemoState, image, task: str, labels: list[str], k: int,
-                   truth: Truth | None = None) -> list[dict]:
+                   truth: Truth | None = None, feedback=None) -> list[dict]:
     """One row per configuration label ('fusion@hnsw+aqe' as in the evaluation):
-    {label, items [(path, caption)], header (markdown), score, best}."""
-    rows = [_compare_row(state, image, task, label, k, truth) for label in labels]
+    {label, items [(path, caption)], header (markdown), score, best, flow}. flow (re-ranked
+    rows only): how the results moved against the same search without re-ranking.
+    feedback: Rocchio's (relevant ids, non-relevant ids)."""
+    truth = truth if truth is not None and truth.kind == task else None  # judged by its task
+    rows = [_compare_row(state, image, task, label, k, truth, feedback) for label in labels]
     mark_best(rows)
     return rows
+
+
+def compare_both(state: DemoState, image, semantic: list[str], similar: list[str], k: int,
+                 truth: Truth | None = None) -> dict[str, list[dict]]:
+    """One search, both tasks: {"semantic": rows, "similar": rows}; the UI shows one of them."""
+    return {"semantic": compare_search(state, image, "semantic", list(semantic or []), k, truth),
+            "similar": compare_search(state, image, "similar", list(similar or []), k, truth)}
 
 
 def _runnable(state: DemoState, task: str, label: str) -> bool:
@@ -436,15 +501,60 @@ def apply_demo_edit(state: DemoState, image, edit: str, source: int | None):
 
 
 def after_upload(now: float, set_at: float | None, window: float, truth: Truth | None,
-                 source: int | None, pinned: int | None):
+                 source: int | None, pinned):
     """(truth, source) once the editor reports an upload. Gradio also reports one (or several)
     right after the demo itself fills the editor, so an upload within `window` seconds of that
-    (`set_at`) keeps the answer; a new photo has none, unless a photo was added as the target
-    (`pinned`). The editor is not read here: reading it while Gradio re-uploads the same file
+    (`set_at`) keeps the answer; a new photo has none, unless photos were added as the targets
+    (`pinned`: an id or a tuple of ids). The editor is not read here: reading it while Gradio re-uploads the same file
     can fail on Windows and break the next search."""
     if set_at is not None and now - set_at < window:
         return truth, source
-    if pinned is None:
+    if pinned is None or pinned == ():
         return None, None
-    return Truth("similar", targets=(int(pinned),),
-                 note=f"target = the photo added as #{pinned}"), None
+    ids = tuple(int(i) for i in pinned) if isinstance(pinned, (list, tuple)) else (int(pinned),)
+    which = f"the photo added as #{ids[0]}" if len(ids) == 1 else \
+        f"the {len(ids)} photos just added (#{ids[0]}–#{ids[-1]})"
+    return Truth("similar", targets=ids, note=f"target = {which}"), None
+
+
+def query_truth(state: DemoState, qid: int | None) -> Truth | None:
+    """The answer for a semantic evaluation query loaded from the hard-queries panel."""
+    if qid is None:
+        return None
+    cats = {q["image_id"]: q["categories"] for q in state.manifest("queries_semantic.json")}
+    if int(qid) not in cats:
+        return None
+    return Truth("semantic", categories=tuple(cats[int(qid)]), note=f"evaluation query {qid}")
+
+
+def add_photos(state: DemoState, paths) -> tuple[list[int], str]:
+    """Add image files to the gallery (searchable at once, kept across restarts, never in the
+    evaluation): (new ids, message)."""
+    if not paths:
+        return [], "Choose one or more photos first."
+    ids, failed = [], []
+    for path in paths:
+        try:
+            with Image.open(path) as img:
+                img.load()
+                ids.append(state.add(img))
+        except Exception as e:  # unreadable file or failed add: report it, keep going
+            log.warning("could not add %s: %s", path, e)
+            failed.append(Path(path).name)
+    msg = (f"Added {len(ids)} photo{'s' if len(ids) != 1 else ''}"
+           + (f": {', '.join(f'#{i}' for i in ids)}" if ids else ""))
+    if failed:
+        msg += f". Could not read: {', '.join(failed)}"
+    return ids, msg + "."
+
+
+def user_photos(state: DemoState, n: int) -> list[tuple[str, str]]:
+    """The last `n` photos added from the demo, newest first: [(path, '#id')]."""
+    out = []
+    for rec in reversed(state.user.records()):
+        path = state._user_files.get(rec["image_id"])
+        if path is not None:
+            out.append((str(path), f"#{rec['image_id']}"))
+        if len(out) >= n:
+            break
+    return out

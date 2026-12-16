@@ -354,9 +354,12 @@ For four categories the clean photos score far higher, which suggests the failur
 The demo has two tabs. **Compare** is the one to present with:
 
 - Pick several configurations (`representation[@index][+reranker]`, as in the evaluation) and see one row of results per configuration for the same photo, with its search time.
-- **Presets** select the usual comparisons in one click: the representations, fusion and re-ranking, the indexes, and similar search. They are listed under `demo.compare` in the config.
+- **Compare (both tasks)** searches the semantic and the similar configurations at once; **Show** switches between the two sets of rows without searching again.
+- **Presets** select the usual comparisons in one click: the representations, fusion and re-ranking, the indexes, similar search and similar re-ranking. They are listed under `demo.compare` in the config.
+- **Re-ranked rows** (alpha-QE, MMR) show the top results before re-ranking on one strip and after it on another, with a line from each photo's old place to its new one: green moved up, red moved down, gray stayed, orange is new in the top k (its badge says where it came from). The row also counts the moves, the relevant results before → after, and for MMR how similar the results are to each other before → after. The Search tab shows the same chart when re-ranking or Rocchio feedback is on.
 - **Examples** load a photo with a known answer and compare at once (`demo.examples`): a busy street scene, the dog in it uncropped and cropped, a rotated gallery photo and a re-shot Holidays scene. Semantic rows then mark results ✓ / ✗ and count the relevant ones; similar rows mark the target ★ and give its rank. The best row is marked 🏆.
-- **Edit buttons** apply the evaluation's crop, rotation, color, JPEG or blur edit to the photo on screen. When it came from the gallery, the original becomes the target. **Add to gallery as the target** does the same for your own photo: add it, then upload another photo of the same scene.
+- **Edit buttons** apply the evaluation's crop, rotation, color, JPEG or blur edit to the photo on screen. When it came from the gallery, the original becomes the target. **Add this photo as the target** does the same for your own photo: add it, then upload another photo of the same scene.
+- **Add photos to the gallery** takes several image files at once. They are searchable at once, kept across restarts and never enter the evaluation; the photos just added become the targets (★) of the next uploaded photo.
 
 The **Search** tab is the single-configuration view:
 
