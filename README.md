@@ -116,7 +116,7 @@ python -m pytest -m smoke                         # scripts 01-07 end to end on 
 python -m pytest -m models                        # real CLIP / SigLIP / DINOv2 weights
 ```
 
-The smoke test serves a tiny fake COCO / Holidays set from a local HTTP server and replaces the models with a fake encoder, so it needs no network, GPU or weights; it also runs the data integrity check. GitHub Actions (`.github/workflows/ci.yml`) runs the syntax check, the unit tests and the smoke test on Ubuntu and Windows for every push and pull request, installing only `requirements-ci.txt` (no torch).
+The smoke test serves a tiny fake COCO / Holidays set from a local HTTP server and replaces the models with a fake encoder, so it needs no network, GPU or weights; it also runs the data integrity check. GitHub Actions (`.github/workflows/ci.yml`) runs the syntax check, the unit tests and the smoke test on Ubuntu and Windows for every push and pull request, installing only `requirements-ci.txt` (no torch). CI runs all non-model tests together and requires at least 90% line coverage across `src` and `app`.
 
 ### Running from the zip
 
@@ -360,6 +360,7 @@ The demo has two tabs. **Compare** is the one to present with:
 - **Examples** load a photo with a known answer and compare at once. They are grouped by the feature they show (`demo.examples`, one `feature` with a `note` and its `examples` each): *semantic vs similar* (a re-shot landmark, a busy street scene), *crop* (the dog in that scene, full and cropped), *re-ranking* (alpha-QE, MMR and Rocchio on a semantic and a similar query) and *edits* (a gallery photo rotated, cropped, blurred: neural models vs pHash). Semantic rows then mark results ✓ / ✗ and count the relevant ones; similar rows mark the target ★ and give its rank. The best row is marked 🏆.
 - **Edit buttons** apply the evaluation's crop, rotation, color, JPEG or blur edit to the photo on screen. When it came from the gallery, the original becomes the target. **Add this photo as the target** does the same for your own photo: add it, then upload another photo of the same scene.
 - **Add photos to the gallery** takes several image files at once. They are searchable at once, kept across restarts and never enter the evaluation; the photos just added become the targets (★) of the next uploaded photo.
+  The demo restores user photos in the background. Searches and additions wait for restoration. Each saved JPEG has a disposable feature cache in `data/user/vectors/`. The first restart after upgrading builds missing caches. Changing the image, preprocessing or active model configuration triggers re-encoding. Flat indexes load on first search or insertion.
 
 The **Search** tab is the single-configuration view:
 

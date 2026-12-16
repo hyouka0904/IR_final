@@ -19,6 +19,7 @@ from src.evaluate import parse_config
 from src.pipeline import SearchEngine, vector_line
 from src.preprocess import preprocess
 from src.schema import SearchRequest
+from src.user_vectors import restore_photo
 
 log = logging.getLogger(__name__)
 
@@ -70,31 +71,51 @@ class DemoState:
         self._user_files: dict[int, Path] = {r["image_id"]: user.path(r) for r in user.records()}
         # Gradio runs Search and Add in parallel threads; both touch the same in-memory indexes
         self.lock = threading.Lock()
+        self._last_id = None
+        self.restore_failed = False
         self.skipped: list[int] = []  # user photos that could not be re-added at startup
 
     @classmethod
-    def create(cls, cfg: dict, engine: SearchEngine | None = None) -> "DemoState":
+    def create(cls, cfg: dict, engine: SearchEngine | None = None, *, background=False) -> "DemoState":
         """Load the cached gallery, then re-add every user photo under its saved id."""
-        engine = engine or SearchEngine.from_cache(cfg)
+        engine = engine or SearchEngine.from_cache(cfg, lazy_flat=background)
         root = resolve_path(cfg, "data")
         manifest = root / "gallery.json"
         coco_files = ({r["image_id"]: gallery_path(cfg, r)
                        for r in read_manifest(manifest)} if manifest.exists() else {})
         user = UserGallery(_abs(cfg["user"]["dir"]))
-        skipped = []
-        for rec in user.records():
-            try:
-                with Image.open(user.path(rec)) as img:
-                    engine.add_image(img, rec["image_id"])
-            except (OSError, ValueError) as e:  # missing or unreadable file
-                log.warning("skipping user photo %s (%s): %s", rec["image_id"],
-                            rec["file_name"], e)
-                skipped.append(rec["image_id"])
         state = cls(engine, cfg, coco_files, user)
-        state.skipped = skipped
-        for i in skipped:
-            state._user_files.pop(i, None)
+        if background and state._user_files:
+            # Reserve the search/add lock before publishing state to Gradio.
+            state.lock.acquire()
+            threading.Thread(target=state._restore_locked, daemon=True).start()
+        else:
+            state._restore()
         return state
+
+    def _restore_locked(self):
+        try:
+            self._restore()
+        except Exception:
+            self.restore_failed = True
+            log.exception("Could not finish restoring user photos")
+        finally:
+            self.lock.release()
+
+    def _restore(self):
+        for image_id, path in list(self._user_files.items()):
+            try:
+                restore_photo(self.engine, path, image_id)
+            except (OSError, ValueError) as e:
+                log.warning("skipping user photo %s (%s): %s", image_id, path, e)
+                self.skipped.append(image_id)
+                self._user_files.pop(image_id, None)
+
+    def gallery_status(self):
+        with self.lock:
+            if self.restore_failed:
+                return "Gallery restoration failed. Check the server log."
+            return f"Gallery ready · {len(self._user_files)} user photos · {len(self.skipped)} skipped"
 
     def manifest(self, name: str) -> list[dict]:
         """A manifest under the data dir (gallery.json, queries_*.json), read once; [] if absent."""
@@ -141,10 +162,11 @@ class DemoState:
     def _next_id(self) -> int:
         """Above every user id in the engine and the manifest, so a skipped photo's id is
         never handed out again."""
-        first = int(self.cfg["user"]["first_id"])
-        used = [i for i in self.engine.all_ids() if i >= first]
-        used += [r["image_id"] for r in self.user.records()]
-        return max(used) + 1 if used else first
+        if self._last_id is None:
+            first = int(self.cfg["user"]["first_id"])
+            self._last_id = max(first - 1, max(self.engine.all_ids(), default=-1),
+                                max(self._user_files, default=-1), max(self.skipped, default=-1))
+        return self._last_id + 1
 
     def add(self, img: Image.Image) -> int:
         """Write the file, add it to the engine, then list it in the manifest: a failure at
@@ -156,10 +178,11 @@ class DemoState:
             image_id = self._next_id()
             rec, path = self.user.write_image(img, image_id)
             try:
-                self.engine.add_image(img, image_id)
+                restore_photo(self.engine, path, image_id)
             except Exception:
                 path.unlink(missing_ok=True)
                 raise
+            self._last_id = image_id
             self._user_files[image_id] = path
             self.user.append(rec)
         return image_id
@@ -599,7 +622,7 @@ def user_photos(state: DemoState, n: int) -> list[tuple[str, str]]:
     out = []
     for rec in reversed(state.user.records()):
         path = state._user_files.get(rec["image_id"])
-        if path is not None:
+        if path is not None and path.is_file():
             out.append((str(path), f"#{rec['image_id']}"))
         if len(out) >= n:
             break

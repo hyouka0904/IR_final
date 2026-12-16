@@ -38,7 +38,7 @@ def kaggle(tmp_path):
     root.mkdir()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _KaggleHandler)
     srv.root, srv.posts = root, []
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
     yield srv, root, f"http://127.0.0.1:{srv.server_port}"
     srv.shutdown()
 

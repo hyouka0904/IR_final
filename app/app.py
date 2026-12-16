@@ -367,6 +367,8 @@ def build_app(state: DemoState) -> gr.Blocks:
         with gr.Row():
             gr.Markdown("## Zero-shot image-to-image search")
             theme_btn = gr.Button("🌓 Light / dark", size="sm", scale=0, min_width=140)
+        status = gr.Markdown("Restoring gallery…")
+        demo.load(state.gallery_status, outputs=status)
         with gr.Tabs():
             with gr.Tab("Compare"):
                 compare_tab(state)
@@ -424,6 +426,7 @@ def launch_kwargs(cfg: dict, host: str | None = None, port: int | None = None,
     kw = {"server_name": host or cfg["demo"]["host"], "server_port": port or cfg["demo"]["port"],
           "allowed_paths": [str(resolve_path(cfg, "data")), str(_abs(cfg["user"]["dir"])),
                             str(resolve_path(cfg, "holidays"))],
+          "blocked_paths": [str(_abs(cfg["user"]["dir"]) / "vectors")],
           "share": share}
     if auth:
         user, sep, password = auth.partition(":")
@@ -446,10 +449,7 @@ def main():
                          "set it whenever the demo is reachable from other machines")
     ap.add_argument("--share", action="store_true", help="also create a public Gradio link")
     args = ap.parse_args()
-    state = DemoState.create(cfg)
-    print(f"gallery loaded; available: {', '.join(state.engine.available())}; "
-          f"user photos: {len(state.user.records()) - len(state.skipped)}"
-          + (f"; skipped unreadable user photos: {state.skipped}" if state.skipped else ""))
+    state = DemoState.create(cfg, background=True)
     if not state.engine.available():
         print("!! nothing to search yet: run scripts/01_download.py, 02_embed.py, 03_tag.py and "
               "04_build_index.py first")

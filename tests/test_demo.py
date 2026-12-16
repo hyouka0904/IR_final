@@ -261,3 +261,122 @@ def test_hard_queries_header_follows_the_column(cfg, tmp_path):
     assert hard_queries_header(cfg, "fusion") == ["qid", "AP@100 (capped)"]
     _write_per_query(tmp_path, ["qid", "ap"], [[5, 0.1]])
     assert hard_queries_header(cfg, "fusion") == ["qid", "AP"]
+
+
+def test_restart_uses_cached_vectors_and_invalidates_changes(cfg, state):
+    first = state.add(solid(COLORS[1]))
+    second = state.add(solid(COLORS[2]))
+
+    def restart(expected):
+        engine = tag_engine(cfg)
+        restored = DemoState.create(cfg, engine)
+        assert not restored.skipped
+        assert {e.calls for e in engine.encoders.values()} == {expected}
+        assert engine.tag_indexes["tags"].N == 6
+        return restored
+
+    restart(0)
+    solid(COLORS[3]).save(state.path_of(first))
+    changed = restart(1)
+    import numpy as np
+    before = state.engine.vectors_of("clip", [first])
+    after = changed.engine.vectors_of("clip", [first])
+    assert not np.allclose(before, after)
+    cache = state.user.root / "vectors" / f"{second}.npz"
+    cache.write_bytes(b"truncated")
+    restart(1)
+    cfg["models"]["clip"]["pretrained"] = "new-weights"
+    restart(2)
+    restart(0)
+
+
+def test_background_restore_holds_search_lock(cfg, state, monkeypatch):
+    import threading
+    from src import demo
+    photo = state.add(solid(COLORS[1]))
+    entered, release = threading.Event(), threading.Event()
+    original = demo.restore_photo
+
+    def paused(*args):
+        entered.set()
+        assert release.wait(5)
+        original(*args)
+
+    monkeypatch.setattr(demo, "restore_photo", paused)
+    restored = DemoState.create(cfg, tag_engine(cfg), background=True)
+    try:
+        assert entered.wait(5)
+        assert restored.lock.locked()
+    finally:
+        release.set()
+    assert "1 user photos" in restored.gallery_status()
+    assert photo in restored.engine.all_ids()
+
+
+def test_cache_write_failure_still_adds_photo(state):
+    state.user.root.mkdir(exist_ok=True)
+    (state.user.root / "vectors").touch()
+    assert state.add(solid(COLORS[1])) in state.engine.all_ids()
+
+
+def test_demo_launch_uses_lazy_indexes_and_background(cfg, tmp_path, monkeypatch):
+    import sys
+    from app import app
+    from src import index
+    cfg["paths"]["cache"] = str(tmp_path / "cache")
+    flat = tag_engine(cfg).indexes["clip"]
+    flat.save(tmp_path / "cache/clip/flat")
+    calls = []
+    read = index.faiss.read_index
+
+    def record(path):
+        calls.append(path)
+        return read(path)
+
+    monkeypatch.setattr(index.faiss, "read_index", record)
+    monkeypatch.setattr(app, "load_config", lambda: cfg)
+    monkeypatch.setattr(sys, "argv", ["app.py", "--port", "7861"])
+    states = []
+
+    class UI:
+        def launch(self, **kwargs):
+            assert kwargs["server_port"] == 7861
+
+    def build(state):
+        states.append(state)
+        return UI()
+
+    monkeypatch.setattr(app, "build_app", build)
+    app.main()
+    assert not calls
+    loaded = states[0].engine.indexes["clip"]
+    assert loaded.ntotal == flat.ntotal
+    assert loaded.ntotal == 4 and len(calls) == 1
+
+
+def test_background_failure_reports_error_and_releases_lock(cfg, state, monkeypatch):
+    from src import demo
+    state.add(solid(COLORS[2]))
+
+    def unavailable(*args):
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(demo, "restore_photo", unavailable)
+    restored = DemoState.create(cfg, tag_engine(cfg), background=True)
+    assert "failed" in restored.gallery_status()
+    assert not restored.lock.locked()
+
+
+def test_tag_only_restart_and_invalid_cached_vector(cfg, tmp_path):
+    import numpy as np
+    state = DemoState.create(cfg, tag_engine(cfg, dense=()))
+    photo = state.add(solid(COLORS[2]))
+    warm = DemoState.create(cfg, tag_engine(cfg, dense=()))
+    assert warm.engine.encoders["clip"].calls == 0
+    cache = tmp_path / "user" / "vectors" / f"{photo}.npz"
+    with np.load(cache) as saved:
+        key = saved["key"]
+    np.savez(cache, key=key, clip=np.zeros((1, 10), dtype=np.float32))
+    repaired = DemoState.create(cfg, tag_engine(cfg, dense=()))
+    assert repaired.engine.encoders["clip"].calls == 1
+    assert photo in repaired.engine.all_ids()

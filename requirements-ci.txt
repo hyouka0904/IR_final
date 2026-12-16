@@ -8,3 +8,4 @@ pyyaml
 requests
 pytest
 gradio
+coverage>=7.6

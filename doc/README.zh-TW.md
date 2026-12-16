@@ -116,7 +116,7 @@ python -m pytest -m smoke                         # 用假資料把 01–07 從�
 python -m pytest -m models                        # 真實的 CLIP／SigLIP／DINOv2 權重
 ```
 
-冒煙測試用本機 HTTP server 提供一份很小的假 COCO／Holidays，並以假的 encoder 取代模型，所以不需要網路、GPU 或模型權重；過程中也會跑資料完整性檢查。GitHub Actions（`.github/workflows/ci.yml`）在每次 push 與 PR 時，於 Ubuntu 和 Windows 上跑語法檢查、單元測試和冒煙測試，只安裝 `requirements-ci.txt`（不含 torch）。
+冒煙測試用本機 HTTP server 提供一份很小的假 COCO／Holidays，並以假的 encoder 取代模型，所以不需要網路、GPU 或模型權重；過程中也會跑資料完整性檢查。GitHub Actions（`.github/workflows/ci.yml`）在每次 push 與 PR 時，於 Ubuntu 和 Windows 上跑語法檢查、單元測試和冒煙測試，只安裝 `requirements-ci.txt`（不含 torch）。 CI 一次執行所有不需要模型權重的測試，要求 `src` 與 `app` 的合計行覆蓋率至少達到 90%。
 
 ### 用壓縮檔在別台電腦執行
 
@@ -362,6 +362,7 @@ Demo 有兩個分頁，簡報時用**比較（Compare）**：
 - **範例**載入已知答案的照片並立刻比較，依要展示的功能分組（`demo.examples`，每組有 `feature`、`note` 和 `examples`）：*語意 vs 相似*（重拍的地標、熱鬧的街景）、*裁切*（街景中的狗，完整與裁切後）、*重排*（alpha-QE、MMR、Rocchio，語意與相似各一題）、*編輯*（圖庫照片旋轉、裁切、模糊：神經網路模型 vs pHash）。語意搜尋的每列會標出 ✓／✗ 並計算相關張數；相似搜尋會用 ★ 標出目標並列出它的名次。最好的一列標 🏆。
 - **編輯按鈕**把評估用的裁切、旋轉、調色、JPEG、模糊套用到目前的照片。照片來自圖庫時，原圖就是目標。自己的照片可以按 **Add this photo as the target** 先加入圖庫，再上傳同一場景的另一張照片。
 - **Add photos to the gallery** 可以一次加入多張照片：馬上搜得到、重新啟動也會保留，但不會進入評估。剛加入的照片會成為下一張上傳照片的目標（★）。
+  Demo 在背景還原使用者圖庫，搜尋和新增照片會等待還原完成。每張 JPEG 的特徵快取存放在 `data/user/vectors/`。升級後首次啟動會補建缺少的快取，圖片、前處理或使用中的模型設定變更時會重新編碼。Flat 索引在首次搜尋或加入向量時載入。
 
 **搜尋（Search）**分頁一次看一組設定：
 

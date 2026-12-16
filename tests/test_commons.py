@@ -53,3 +53,32 @@ def test_file_infos_names_missing_titles(monkeypatch):
 
 def test_plain_text_strips_markup():
     assert commons.plain_text("<a href='x'>Jane&nbsp;Doe</a>\n  (talk)") == "Jane Doe (talk)"
+
+
+def test_category_follows_continuation(monkeypatch):
+    seen = []
+
+    def get(url, params, **kwargs):
+        seen.append(params.copy())
+        data = {"query": {"pages": {"1": _page(str(len(seen)))}}}
+        if len(seen) == 1:
+            data["continue"] = {"gcmcontinue": "next"}
+        return FakeResponse(data)
+
+    monkeypatch.setattr(commons.requests, "get", get)
+    pages = commons.category_files("local", "Category:Test", 640)
+    assert [p["title"] for p in pages] == ["1", "2"]
+    assert "gcmcontinue" not in seen[0] and seen[1]["gcmcontinue"] == "next"
+
+
+def test_rate_limit_honors_retry_after(monkeypatch):
+    waits = []
+    limited = FakeResponse({})
+    limited.status_code = 429
+    limited.headers = {"Retry-After": "7"}
+    success = FakeResponse({})
+    responses = iter([limited, success])
+    monkeypatch.setattr(commons.requests, "get", lambda *a, **kw: next(responses))
+    monkeypatch.setattr(commons.time, "sleep", waits.append)
+    assert commons.get_politely("local") is success
+    assert waits == [1, 7, 1]

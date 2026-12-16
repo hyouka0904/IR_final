@@ -48,12 +48,14 @@ class SearchEngine:
         self.ann_indexes = dict(ann_indexes or {})  # (rep, kind) -> cluster / ivfpq / hnsw index
         self._index_dirs: dict[tuple[str, str], object] = {}  # built on disk, loaded on first use
         self._added: list[tuple[int, dict[str, np.ndarray]]] = []  # replayed into lazy indexes
+        self._known_ids: set[int] | None = None
         self._vectors: dict[str, tuple[np.ndarray, dict[int, int]]] = {}
         self._load_encoders = load_encoders
         self._cache = None  # cache folder when loaded from_cache (index sizes on disk)
 
     @classmethod
-    def from_cache(cls, cfg: dict, representations: list[str] | None = None) -> "SearchEngine":
+    def from_cache(cls, cfg: dict, representations: list[str] | None = None, *,
+                   lazy_flat=False) -> "SearchEngine":
         """Load every cached dense index and tag variant (or only those `representations` need).
         Non-flat indexes (cluster / ivfpq / hnsw) are found here and loaded on first use."""
         cache = resolve_path(cfg, "cache")
@@ -62,7 +64,7 @@ class SearchEngine:
         variants = {tag_variant(r) for r in wanted} - {None}
         if wanted & set(_FUSION):
             dense.add("clip")  # fusion reads the clip kNN line
-        indexes = {r: FlatIndex.load(cache / r / "flat") for r in sorted(dense)
+        indexes = {r: FlatIndex.load(cache / r / "flat", lazy=lazy_flat) for r in sorted(dense)
                    if (cache / r / "flat" / "meta.json").exists()}
         taggers, tag_indexes = {}, {}
         k1, b = cfg["bm25"]["k1"], cfg["bm25"]["b"]
@@ -263,17 +265,33 @@ class SearchEngine:
     # ---- growing the gallery -------------------------------------------
     def all_ids(self) -> set[int]:
         """Every image id in any loaded index."""
+        return self._id_set().copy()
+
+    def _id_set(self) -> set[int]:
+        if self._known_ids is not None:
+            return self._known_ids
         ids = set()
         for index in self.indexes.values():
             ids |= set(int(i) for i in index.ids)
         for index in self.tag_indexes.values():
             ids |= set(index.ids)
+        self._known_ids = ids
         return ids
+
+    def image_reps(self) -> set[str]:
+        return set(self.indexes) | ({"clip"} if self.taggers else set())
+
+    def encode_image(self, img: Image.Image) -> dict[str, np.ndarray]:
+        img = preprocess(img, self.cfg["preprocess"]["max_side"])
+        return {rep: self.encoder(rep).encode([img]) for rep in sorted(self.image_reps())}
 
     def add_image(self, img: Image.Image, image_id: int | None = None) -> int:
         """Add one image to every loaded index (flat, ANN, tags); returns its id.
         New ids start at user.first_id and count up from the largest user id."""
-        existing = self.all_ids()
+        return self.add_vectors(self.encode_image(img), image_id)
+
+    def add_vectors(self, vecs: dict[str, np.ndarray], image_id: int | None = None) -> int:
+        existing = self._id_set()
         first = int(self.cfg["user"]["first_id"])
         if image_id is None:
             user_ids = [i for i in existing if i >= first]
@@ -281,17 +299,12 @@ class SearchEngine:
         image_id = int(image_id)
         if image_id in existing:
             raise ValueError(f"image id {image_id} is already in the gallery")
-        img = preprocess(img, self.cfg["preprocess"]["max_side"])
-        vecs: dict[str, np.ndarray] = {}
-        for rep in self.indexes:
-            vecs[rep] = self.encoder(rep).encode([img])
-        if self.taggers and "clip" not in vecs:
-            vecs["clip"] = self.encoder("clip").encode([img])
         for rep, index in self.indexes.items():
             index.add(vecs[rep], np.array([image_id]))
         for (rep, _), index in self.ann_indexes.items():
             if rep in vecs:
                 index.add(vecs[rep], np.array([image_id]))
+        existing.add(image_id)
         self._added.append((image_id, vecs))
         self._vectors.clear()  # rebuilt from the flat indexes on next use
         for v, tagger in self.taggers.items():

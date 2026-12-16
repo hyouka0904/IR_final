@@ -24,9 +24,17 @@ class FlatIndex:
     kind = "flat"
 
     def __init__(self, index, ids: np.ndarray, metric: str):
-        self.index = index
+        self._index = index
         self.ids = np.asarray(ids, dtype=np.int64)
         self.metric = metric
+
+    @property
+    def index(self):
+        # Demo startup only needs metadata. Search/add run under DemoState.lock.
+        if self._index is None:
+            read = faiss.read_index if self.metric == "ip" else faiss.read_index_binary
+            self._index = read(self._path)
+        return self._index
 
     @property
     def ntotal(self) -> int:
@@ -85,12 +93,14 @@ class FlatIndex:
         (directory / "meta.json").write_text(json.dumps({"metric": self.metric}))
 
     @classmethod
-    def load(cls, directory: Path) -> "FlatIndex":
+    def load(cls, directory: Path, *, lazy=False) -> "FlatIndex":
         directory = Path(directory)
         metric = json.loads((directory / "meta.json").read_text())["metric"]
-        path = str(directory / "index.faiss")
-        index = faiss.read_index(path) if metric == "ip" else faiss.read_index_binary(path)
-        return cls(index, np.load(directory / "ids.npy"), metric)
+        flat = cls(None, np.load(directory / "ids.npy"), metric)
+        flat._path = str(directory / "index.faiss")
+        if not lazy:
+            _ = flat.index
+        return flat
 
 
 def _float32(vectors: np.ndarray) -> np.ndarray:
