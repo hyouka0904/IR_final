@@ -351,11 +351,22 @@ For four categories the clean photos score far higher, which suggests the failur
 
 ## Demo
 
+The demo has two tabs. **Compare** is the one to present with:
+
+- Pick several configurations (`representation[@index][+reranker]`, as in the evaluation) and see one row of results per configuration for the same photo, with its search time.
+- **Compare (both tasks)** searches the semantic and the similar configurations at once; **Show** switches between the two sets of rows without searching again.
+- **Presets** select the usual comparisons in one click: the representations, fusion and re-ranking, the indexes, similar search and similar re-ranking. They are listed under `demo.compare` in the config.
+- **Re-ranked rows** (alpha-QE, MMR, Rocchio) show the top results before re-ranking on one strip and after it on another, with a line from each photo's old place to its new one: green moved up, red moved down, gray stayed, orange is new in the top k (its badge says where it came from). The row also counts the moves, the relevant results before → after, and for MMR how similar the results are to each other before → after. Rocchio needs relevance feedback: when the photo has a known answer, its top 10 are judged by that answer, as in the evaluation, and the re-run ranking is shown (the evaluation keeps the judged top 10 frozen instead); without one the row asks for feedback. In the re-ranking examples, semantic query 243204 goes from 3/10 relevant with fusion to 5/10 with alpha-QE and 6/10 with Rocchio, and on Holidays query 500119100 the target is at #8 with dinov2, #10 with alpha-QE, #6 with MMR and #2 with Rocchio (whose feedback marks the target itself). The Search tab shows the same chart when re-ranking or Rocchio feedback is on.
+- **Examples** load a photo with a known answer and compare at once. They are grouped by the feature they show (`demo.examples`, one `feature` with a `note` and its `examples` each): *semantic vs similar* (a re-shot landmark, a busy street scene), *crop* (the dog in that scene, full and cropped), *re-ranking* (alpha-QE, MMR and Rocchio on a semantic and a similar query) and *edits* (a gallery photo rotated, cropped, blurred: neural models vs pHash). Semantic rows then mark results ✓ / ✗ and count the relevant ones; similar rows mark the target ★ and give its rank. The best row is marked 🏆.
+- **Edit buttons** apply the evaluation's crop, rotation, color, JPEG or blur edit to the photo on screen. When it came from the gallery, the original becomes the target. **Add this photo as the target** does the same for your own photo: add it, then upload another photo of the same scene.
+- **Add photos to the gallery** takes several image files at once. They are searchable at once, kept across restarts and never enter the evaluation; the photos just added become the targets (★) of the next uploaded photo.
+
+The **Search** tab is the single-configuration view:
+
 - Upload a photo, optionally crop it, and switch between **Semantic** and **Similar** search.
 - Pick the **representation**, the **index** (flat or a built approximate index) and **re-ranking** (alpha-QE, MMR).
 - Results appear as a thumbnail grid. Semantic results show the tags they share with the query; the timings line shows the embed / search / re-rank stages.
 - **Rocchio feedback:** mark results as relevant or not relevant and re-run the query.
-- **Compare** runs a second representation side by side on the same photo.
 - **Add this photo to the gallery** (the photo-pair demo): it is searchable at once and kept across restarts, but never enters the evaluation.
 - A **hard queries** panel lists the evaluation queries with the lowest capped AP (AP@100 capped; plain AP for older per-query CSVs); a loaded one marks its results ✓ / ✗ by the evaluation's relevance, for inspecting failures.
 - The **🌓 Light / dark** button switches the theme (remembered by the browser; the OS setting decides until you choose).
