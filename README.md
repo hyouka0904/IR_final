@@ -351,7 +351,7 @@ For four categories the clean photos score far higher, which suggests the failur
 
 ## Demo
 
-**One terminal:** Run `python run.py` at the project root. It generates a temporary API token, starts the local backend on port 7861 and opens the Gradio service at http://127.0.0.1:7860. Press Ctrl+C to stop both. Use `python run.py --offline --no-warmup` for cached weights without preheating. Override ports with `--port 8080 --backend-port 8081`. Use the separate commands below only if you want to restart Gradio independently.
+**Start and stop both services from one terminal.** Run `python run.py` at the project root. The launcher generates a temporary API token, starts the search API as a subprocess on port 7861, waits for it to respond, then starts the Gradio frontend as a second subprocess at http://127.0.0.1:7860. Press Ctrl+C in the same terminal to stop both subprocesses. Use `python run.py --offline --no-warmup` for cached weights without preheating. Override ports with `--port 8080 --backend-port 8081`. Use the separate commands below only if you want to restart Gradio independently.
 
 ### Startup and persistent backend
 
