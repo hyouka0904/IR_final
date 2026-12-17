@@ -18,6 +18,7 @@ import os
 import subprocess
 import sys
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,7 +74,7 @@ def collect_files(root: Path, cfg: dict, tracked: list[str],
     return keep
 
 
-def write_zip(files: list[tuple[Path, str]], out: Path, top: str = TOP) -> None:
+def write_zip(files: Iterable[tuple[Path, str]], out: Path, top: str = TOP) -> None:
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".part")

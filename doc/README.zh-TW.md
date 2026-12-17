@@ -135,6 +135,19 @@ python scripts/05_evaluate.py          # 重現 results/summary.csv
 
 首次載入模型時會從 Hugging Face 下載權重，啟動 Demo 的預熱也可能觸發下載。
 
+### 打包離線 Demo 給講台電腦
+
+在已完成資料與索引準備的 Windows x64 電腦上，使用專案原本的 Python 環境執行：
+
+```powershell
+python -m pip install uv
+python util/pack_demo.py
+```
+
+打包時需要上網取得獨立 Python 和 CPU 依賴。程式會沿用已準備好的圖庫、索引與本機模型權重，離線驗證權重，再把 ZIP 寫到 Git 忽略的 `dist/`。可先用 `python util/pack_demo.py --check` 檢查打包素材。
+
+在講台電腦完整解壓縮到簡短且可寫的路徑，例如 `C:\Demo`。雙擊 `Start Demo.cmd`，等終端機顯示服務就緒後，用瀏覽器開啟 `http://127.0.0.1:7860`。在同一個終端機按 Ctrl+C 就會關閉前後端。Demo 使用壓縮檔內附的 Python 和權重在 CPU 執行。壓縮檔有數 GB，而且 CPU 第一次搜尋可能較慢，請在報告前用講台的 Windows x64 電腦試跑一次。
+
 ## 為什麼分兩個任務
 
 同一張 query 在不同任務下，相關的結果不一樣。以一張「貓在沙發上」的照片為例，語意搜尋認為所有的貓都相關，相似影像搜尋則只認這張照片的副本。本專題的核心問題是：

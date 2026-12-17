@@ -139,6 +139,19 @@ python scripts/05_evaluate.py          # reproduces results/summary.csv
 
 Model weights are downloaded from Hugging Face when first loaded, including during Demo warm-up.
 
+### Offline demo for a presentation PC
+
+Build on the prepared Windows x64 machine, in the Python environment used for the project:
+
+```powershell
+python -m pip install uv
+python util/pack_demo.py
+```
+
+Building needs internet for the standalone Python runtime and CPU wheels. The packer reuses the prepared gallery, indexes and local model weights, checks the packaged weights offline, then writes a ZIP to the Git-ignored `dist/` directory. Use `--check` to check that the input files are available before building.
+
+On the presentation PC, extract the entire ZIP to a short, writable path such as `C:\Demo`. Double-click `Start Demo.cmd` and open `http://127.0.0.1:7860` when the terminal shows that the service is ready. Press Ctrl+C in that terminal to stop both services. The demo runs on CPU with its bundled Python and weights. Try it on the target Windows x64 PC before presenting, since the archive is several GB and the first search may take longer on CPU.
+
 ## Why two tasks
 
 The same query has different relevant results depending on the task. For a photo of a cat on a sofa, semantic search counts every cat as relevant, while similar-image search counts only copies of that photo. The project's core question is:
