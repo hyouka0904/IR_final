@@ -20,6 +20,7 @@ import os
 import pickle
 import shutil
 import sys
+import time
 import zipfile
 
 import _bootstrap  # noqa: F401
@@ -110,7 +111,7 @@ def coco_subset(cfg, root, gallery_size, n_queries, workers, check_only) -> list
     ok = True
     for split, n, manifest in (("train2017", gallery_size, "gallery.json"),
                                ("val2017", n_queries, "queries_semantic.json")):
-        print(f">> COCO {split}: {n} images")
+        print(f">> COCO {split}: {n} images (checking local files)", flush=True)
         records = select_subset(load_coco_instances(root / "annotations" / f"instances_{split}.json",
                                                     with_boxes=split == "val2017"), n, seed)
         paths = [root / split / r["file_name"] for r in records]
@@ -121,7 +122,17 @@ def coco_subset(cfg, root, gallery_size, n_queries, workers, check_only) -> list
             print(f"   {len(records) - todo} present, {todo} to download")
             ok &= todo == 0
             continue
-        stats = download_images(records, root / split, fetch_bytes, workers=workers)
+        next_update = 0.0
+
+        def show_progress(usable: int, total: int, failed: int) -> None:
+            nonlocal next_update
+            now = time.monotonic()
+            if now >= next_update or usable + failed == total:
+                print(f"   {split}: complete {usable}/{total}, failed {failed}", flush=True)
+                next_update = now + 2
+
+        stats = download_images(records, root / split, fetch_bytes, workers=workers,
+                                progress=show_progress)
         failed = set(stats["failed"])
         kept = [r for r in records if r["image_id"] not in failed]
         if split == "val2017":

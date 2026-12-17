@@ -50,7 +50,13 @@ def test_download_skips_existing_and_records_failures(tmp_path):
         return b"jpegbytes"
 
     (tmp_path / "a.jpg").write_bytes(b"already")
-    stats = download_images(recs, tmp_path, fetch)
+    snapshots = []
+    stats = download_images(recs, tmp_path, fetch, workers=2,
+                            progress=lambda usable, total, failed:
+                            snapshots.append((usable, total, failed)))
+    assert snapshots[0] == (0, 3, 0)
+    assert snapshots[-1] == (2, 3, 1)
+    assert [usable + failed for usable, _, failed in snapshots] == [0, 1, 2, 3]
     assert stats == {"downloaded": 1, "skipped": 1, "failed": [3]}
     assert (tmp_path / "b.jpg").read_bytes() == b"jpegbytes"
     assert not (tmp_path / "c.jpg").exists() and not list(tmp_path.glob("*.part"))

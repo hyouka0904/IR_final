@@ -9,7 +9,7 @@ import logging
 import random
 from collections import defaultdict
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -119,16 +119,29 @@ def _download_one(rec: dict, dest: Path, fetch: Callable[[str], bytes]) -> str:
 
 
 def download_images(records: list[dict], dest: Path, fetch: Callable[[str], bytes],
-                    workers: int = 1) -> dict:
+                    workers: int = 1, *,
+                    progress: Callable[[int, int, int], None] | None = None) -> dict:
+    """Download images and optionally report (usable, total, failed) as jobs finish."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
+    downloaded = skipped = 0
+    failed = []
+    total = len(records)
+    if progress is not None:
+        progress(0, total, 0)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        outcomes = list(pool.map(lambda r: _download_one(r, dest, fetch), records))
-    return {
-        "downloaded": outcomes.count("downloaded"),
-        "skipped": outcomes.count("skipped"),
-        "failed": sorted(r["image_id"] for r, o in zip(records, outcomes) if o == "failed"),
-    }
+        jobs = {pool.submit(_download_one, record, dest, fetch): record for record in records}
+        for job in as_completed(jobs):
+            outcome = job.result()
+            if outcome == "downloaded":
+                downloaded += 1
+            elif outcome == "skipped":
+                skipped += 1
+            else:
+                failed.append(jobs[job]["image_id"])
+            if progress is not None:
+                progress(downloaded + skipped, total, len(failed))
+    return {"downloaded": downloaded, "skipped": skipped, "failed": sorted(failed)}
 
 
 def write_manifest(path: Path, records: list[dict]) -> None:
