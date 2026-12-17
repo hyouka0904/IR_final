@@ -77,7 +77,7 @@ python scripts/06_pairs.py               # 照片配對檢查 -> results/pairs.c
 python scripts/07_judging.py pool        # 手機照片：pool -> 標註 -> kappa -> qrels（見下方）
 python scripts/01_download.py --with-roxford && python scripts/08_roxford.py   # 補充實驗
 python scripts/search.py data/holidays/jpg/100000.jpg --task similar --index hnsw --rerank aqe mmr
-python app/app.py                        # 網頁 demo，開 http://127.0.0.1:7860
+python run.py                            # 網頁 demo，開 http://127.0.0.1:7860
 ```
 
 - **01 會先檢查再下載。** 完整的檔案跳過；中斷的下載（`.part`）接續；比遠端小的封存檔（舊版程式中斷留下的）也接續；比遠端大或解不開的重新下載；壞掉的圖（大小為 0、讀不出來、被截斷）刪掉後重新下載或解壓。中斷後直接重跑即可。`--check-only` 只回報、不改任何檔案；`--skip-holidays` 不下載 Holidays。
@@ -101,7 +101,7 @@ python app/app.py                        # 網頁 demo，開 http://127.0.0.1:78
 
 ```bash
 tmux new -s demo                                  # 登出後繼續執行（Ctrl+B 再按 D 離開）
-python app/app.py --host 0.0.0.0 --auth team27:<密碼>
+python run.py --host 0.0.0.0 --auth team27:<密碼>
 hostname -I                                       # 伺服器的 IP
 sudo ufw allow from 192.168.0.0/16 to any port 7860 proto tcp   # 有開 ufw 才需要；網段依實際環境修改
 ```
@@ -129,7 +129,7 @@ cd ir_image_search
 python -m venv .venv && .venv/Scripts/activate   # Windows；其他系統用 .venv/bin/activate
 pip install -r requirements.txt
 python -m pytest -m "not models"       # 應該全部通過
-python app/app.py                      # demo，開 http://127.0.0.1:7860
+python run.py                          # demo，開 http://127.0.0.1:7860
 python scripts/05_evaluate.py          # 重現 results/summary.csv
 ```
 
@@ -359,7 +359,7 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 
 原本的 `python app/app.py` 仍可單獨使用。啟動時會平行準備圖庫路徑快取與預設語意模型。路徑快取存放於 `cache/demo/locations-v1.json`，圖庫清單內容改變時自動重建。預熱只對預設模型執行一次推論，可加 `--no-warmup` 關閉。使用者向量每 64 張一批還原。Tagger 和 BM25 各版本首次使用時載入，並補入先前新增的照片。只有標籤索引時，新增或還原照片也需要載入倒排表檢查 ID。第一次選用新配置時可能需要多等一下。
 
-若要離線載入權重，先在專案根目錄執行 `python -m app.backend --check-weights`。程式會用本機 Hugging Face 快取逐一測試 CLIP、SigLIP、DINOv2，每個模型各做一次推論。缺少權重時先連網補齊，通過後可用 `python app/app.py --offline`。這個選項只控制 Hugging Face 模型存取。
+若要離線載入權重，先在專案根目錄執行 `python -m app.backend --check-weights`。程式會用本機 Hugging Face 快取逐一測試 CLIP、SigLIP、DINOv2，每個模型各做一次推論。缺少權重時先連網補齊，通過後可用 `python run.py --offline`。這個選項只控制 Hugging Face 模型存取。
 
 若希望重啟介面時沿用常駐後端，請在同一台主機開兩個終端機，共用專案、設定及圖庫路徑。先用 `python -c "import secrets; print(secrets.token_hex(32))"` 產生一組密鑰。兩個終端機要設定相同的 `IR_BACKEND_TOKEN`（Bash 用 `export IR_BACKEND_TOKEN='…'`，PowerShell 用 `$env:IR_BACKEND_TOKEN='…'`），不要提交密鑰。
 

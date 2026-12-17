@@ -77,7 +77,7 @@ python scripts/06_pairs.py               # photo-pair check -> results/pairs.csv
 python scripts/07_judging.py pool        # phone photos: pool -> judge -> kappa -> qrels (below)
 python scripts/01_download.py --with-roxford && python scripts/08_roxford.py   # supplementary
 python scripts/search.py data/holidays/jpg/100000.jpg --task similar --index hnsw --rerank aqe mmr
-python app/app.py                        # web demo on http://127.0.0.1:7860
+python run.py                            # web demo on http://127.0.0.1:7860
 ```
 
 - **01 checks before it downloads.** Complete files are kept, an interrupted download (`.part`) resumes, an archive smaller than the remote file (left by an older run) resumes too, a larger or unreadable one is fetched again, and broken images (empty, unreadable, truncated) are deleted and downloaded or extracted again. Rerun it after any interruption. `--check-only` reports without changing anything; `--skip-holidays` leaves Holidays out.
@@ -101,7 +101,7 @@ Everything is Python; no bash, WSL, curl, wget, unzip or tar is needed. Use `/` 
 
 ```bash
 tmux new -s demo                                  # keeps running after you log out (Ctrl+B, D)
-python app/app.py --host 0.0.0.0 --auth team27:<password>
+python run.py --host 0.0.0.0 --auth team27:<password>
 hostname -I                                       # the server's addresses
 sudo ufw allow from 192.168.0.0/16 to any port 7860 proto tcp   # if ufw is on; adjust the range
 ```
@@ -129,7 +129,7 @@ cd ir_image_search
 python -m venv .venv && .venv/Scripts/activate   # Windows; use .venv/bin/activate elsewhere
 pip install -r requirements.txt
 python -m pytest -m "not models"       # should all pass
-python app/app.py                      # demo on http://127.0.0.1:7860
+python run.py                          # demo on http://127.0.0.1:7860
 python scripts/05_evaluate.py          # reproduces results/summary.csv
 ```
 
@@ -357,7 +357,7 @@ For four categories the clean photos score far higher, which suggests the failur
 
 The existing single-process command `python app/app.py` still works. It prepares the gallery path cache (`cache/demo/locations-v1.json`, invalidated by the gallery manifest hash) in parallel with a single warm-up inference for the default semantic model. Use `--no-warmup` to conserve memory. User vectors are restored in groups of 64. Each tagger and BM25 index loads on first use, including any photos added before that point. A tags-only gallery also needs its postings to check IDs on insertion. The first request for a new configuration may take longer.
 
-To avoid model downloads, first run `python -m app.backend --check-weights` from the project root. This tests CLIP, SigLIP and DINOv2 with one image each using the local Hugging Face cache. If a model is missing, run the normal online setup for that model. Use `python app/app.py --offline` after verification. This flag controls Hugging Face model access only.
+To avoid model downloads, first run `python -m app.backend --check-weights` from the project root. This tests CLIP, SigLIP and DINOv2 with one image each using the local Hugging Face cache. If a model is missing, run the normal online setup for that model. Use `python run.py --offline` after verification. This flag controls Hugging Face model access only.
 
 For independent UI restarts, use two terminals on the same machine with the same project, configuration and gallery paths. Generate a secret with `python -c "import secrets; print(secrets.token_hex(32))"`. Set the same `IR_BACKEND_TOKEN` in both shells (`export IR_BACKEND_TOKEN='…'` in Bash or `$env:IR_BACKEND_TOKEN='…'` in PowerShell). Keep it out of Git.
 
