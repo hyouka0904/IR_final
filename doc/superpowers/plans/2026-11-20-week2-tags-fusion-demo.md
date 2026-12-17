@@ -8,7 +8,7 @@
 
 **Tech Stack:** existing (Python 3.14 `.venv`, torch CPU, open_clip, timm, faiss-cpu, numpy, pytest), plus `gradio`.
 
-**Spec:** `docs/superpowers/specs/2026-11-20-week2-tags-fusion-demo-design.md` (approved 2026-11-20). Project spec: `README.md`.
+**Spec:** `doc/superpowers/specs/2026-11-20-week2-tags-fusion-demo-design.md` (approved 2026-11-20). Project spec: `README.md`.
 
 ## Global Constraints
 

@@ -1,6 +1,6 @@
 # 零樣本以圖搜圖｜實驗設計
 
-本文件以[課程提案](proposal.md)為範圍，整理現有實驗與待補的指標、IVF-PQ 調校和失敗分析。現有 4 萬規模結果見 [summary.csv](../results/summary.csv)，外部基準見 [ROxford／RParis 結果](../results/roxford/summary.csv)。
+本文件以[課程提案](proposal.md)為範圍，整理已完成的評估指標、IVF-PQ 調校和失敗分析。手機照片評估仍待收集與標註。現有 4 萬規模結果見 [summary.csv](../results/summary.csv)，外部基準見 [ROxford／RParis 結果](../results/roxford/summary.csv)。
 
 ## 先做什麼
 
@@ -53,7 +53,7 @@ python scripts/check_data.py
 ## 3. 索引比較與 IVF-PQ 調校
 
 - **共同基準。** 對同一模型和查詢比較 Flat、cluster pruning、IVF-PQ、HNSW。用 Flat 的前 10 筆計算近似索引的 `recall_loss@10`，同時列出任務排名品質。以同一台機器、單 CPU 執行緒測量搜尋延遲，分開報告嵌入、搜尋和重排。
-- **參數掃描。** CLIP 和 SigLIP 使用語意查詢，DINOv2 使用合成編輯查詢。每組重用查詢向量，掃描 `m ∈ {32, 64}`、`nprobe ∈ {8, 16, 32, 64, 128}`，固定 `nbits=8`、`nlist≈√N`。記錄前十名漏找比例、搜尋中位數與 p95、索引大小和建置時間。保留現行 `m=32, nprobe=8` 作為比較。
+- **參數掃描。** CLIP 和 SigLIP 使用語意查詢，DINOv2 使用合成編輯查詢。每組重用查詢向量，掃描 `m ∈ {32, 64}`、`nprobe ∈ {8, 16, 32, 64, 128}`，固定 `nbits=8`、`nlist≈√N`。記錄前十名漏找比例、搜尋中位數與 p95、索引大小和建置時間。保留調校前的 `m=32, nprobe=8` 作為比較。
 - **選擇設定。** 各模型優先考慮漏找比例 ≤ 10%、搜尋中位數低於 Flat 的未重排設定，取其中最快者。若沒有符合條件的設定，測試保留完整向量的精確重排（`k_factor ∈ {2, 4, 8}`），同時呈現空間與速度代價。若仍無法達到 10% 漏找門檻，記錄最低漏找比例及實測速度。保留調校前結果，只重跑受新索引影響的 IVF-PQ 評估列。用於選參的查詢結果標明為同一批資料上的調校結果。
 
 ## 4. 失敗分析與人工評估

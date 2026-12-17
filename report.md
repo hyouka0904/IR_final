@@ -214,7 +214,7 @@ SigLIP 的 Holidays mAP 最高（0.8975）。DINOv2 在兩個外部資料集的�
 | SigLIP | 3.34% | 0.3510 ms | 語意 nDCG@10 0.7214 |
 | DINOv2 | 2.30% | 0.3532 ms | 相似 Recall@10 0.9980 |
 
-另外以歷史 TREC 排名重算 42 組設定。資料完整性檢查為 44 項通過、手機資料跳過，專案測試為 261 項通過。[本次 IVF-PQ 結果](results/ann_tuning/verification_2026-12-13.csv) · [歷史重算結果](results/archive/rescore_2026-12-13.csv) · [探針圖片來源與授權](results/diagnosis/probe_sources.csv)
+另外以歷史 TREC 排名重算 42 組設定。2026-12-13 驗證時，資料完整性檢查為 44 項通過、手機資料跳過，專案測試為 261 項通過。[本次 IVF-PQ 結果](results/ann_tuning/verification_2026-12-13.csv) · [歷史重算結果](results/archive/rescore_2026-12-13.csv) · [探針圖片來源與授權](results/diagnosis/probe_sources.csv)
 
 重新下載 50 張探針並以四種向量或融合設定重跑，產生 200 筆結果。融合仍在五類中的四類取得比原始 COCO 查詢更高的封頂 AP，boat 仍較低（探針重跑 0.5105、COCO 0.6183）。困難查詢重算後的標籤命中率為 68.0%，全體仍為 88.9%。[探針重跑](results/diagnosis/probes_recheck_2026-12-13.csv) · [特徵重算](results/diagnosis/trait_comparison_recheck_2026-12-13.csv) · [類別重算](results/diagnosis/categories_recheck_2026-12-13.csv)
 

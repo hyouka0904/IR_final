@@ -1,6 +1,6 @@
 # Zero-Shot Image-to-Image Search
 
-**English** | [繁體中文](doc/README.zh-TW.md) | [Report](report.md)
+**English** | [繁體中文](doc/README.zh-TW.md) | [Report](report.md) | [Documentation](doc/README.zh-TW.md#專案文件)
 
 An image-to-image search engine built for an Information Retrieval course final project. You upload any photo you took yourself, and the system returns a ranked list from a gallery of about 40,000 everyday photos. It supports two tasks over the same gallery:
 
@@ -9,7 +9,7 @@ An image-to-image search engine built for an Information Retrieval course final 
 
 No model is trained or fine-tuned. Every component is pre-trained, so any photo can be used as a query (zero-shot).
 
-> **Status:** all components are implemented (November 2026): CLIP, SigLIP, DINOv2 and pHash; FAISS Flat, HW2 cluster pruning, IVF-PQ and HNSW; CLIP zero-shot tags in an HW1-format inverted index with HW2 BM25 and RRF fusion; alpha-QE, Rocchio and MMR; synthetic edits, INRIA Holidays, box queries, phone-photo judging with Cohen's kappa and the ROxford/RParis run; the Gradio demo, the photo-pair check, a data integrity check and CI on Windows and Linux. The [40,000-image evaluation](results/summary.csv) and the [ROxford/RParis supplementary evaluation](results/roxford/summary.csv) are complete. Phone-photo judging is still pending (see *Roadmap*).
+> **Status:** the search and evaluation components are implemented: CLIP, SigLIP, DINOv2 and pHash; FAISS Flat, HW2 cluster pruning, IVF-PQ and HNSW; CLIP zero-shot tags in an HW1-format inverted index with HW2 BM25 and RRF fusion; alpha-QE, Rocchio and MMR; synthetic edits, INRIA Holidays, box queries, phone-photo judging with Cohen's kappa and the ROxford/RParis run; the Gradio demo, the photo-pair check, a data integrity check and CI on Windows and Linux. The [40,000-image evaluation](results/summary.csv) and the [ROxford/RParis supplementary evaluation](results/roxford/summary.csv) are complete. Phone-photo judging is still pending (see *Roadmap*).
 
 ## Contents
 
@@ -34,7 +34,7 @@ No model is trained or fine-tuned. Every component is pre-trained, so any photo 
 
 ## Getting started
 
-The default config runs the full scale: 40,000 gallery images, 1,000 semantic queries, 1,000 similar queries, plus the 1,491 INRIA Holidays images. For a quick test run, set `data.*` in `configs/default.yaml` to 2,000 / 200 / 200. A GPU is needed only for embedding (02, 03, 08); search, evaluation and the demo run on CPU.
+The default config runs the full scale: 40,000 gallery images, 1,000 semantic queries, 1,000 similar queries, plus the 1,491 INRIA Holidays images. For a quick test run, set `data.*` in `configs/default.yaml` to 2,000 / 200 / 200. Steps 02, 03 and 08 support GPU inference. Search and evaluation can run on CPU.
 
 ### 1. Environment
 
@@ -71,10 +71,9 @@ python scripts/04_build_index.py --index flat cluster ivfpq hnsw
 python scripts/05_evaluate.py            # cross table on every query set
 python scripts/05_evaluate.py --experiments   # ablations, re-ranking, index comparison
 python scripts/05_evaluate.py --rescore  # fill map@100_capped and p@10 into old results from the saved runs
-python scripts/tune_ivfpq.py [--refine]  # IVF-PQ sweep -> results/ann_tuning/ivfpq_sweep.csv
+python scripts/tune_ivfpq.py --refine    # IVF-PQ sweep -> results/ann_tuning/ivfpq_sweep.csv
 python scripts/diagnose.py traits        # hard-query traits -> results/diagnosis/ (then probes, report)
 python scripts/06_pairs.py               # photo-pair check -> results/pairs.csv
-python scripts/07_judging.py pool        # phone photos: pool -> judge -> kappa -> qrels (below)
 python scripts/01_download.py --with-roxford && python scripts/08_roxford.py   # supplementary
 python scripts/search.py data/holidays/jpg/100000.jpg --task similar --index hnsw --rerank aqe mmr
 python run.py                            # web demo on http://127.0.0.1:7860
@@ -101,12 +100,12 @@ Everything is Python; no bash, WSL, curl, wget, unzip or tar is needed. Use `/` 
 
 ```bash
 tmux new -s demo                                  # keeps running after you log out (Ctrl+B, D)
-python run.py --host 0.0.0.0 --auth team27:<password>
+python run.py --host 0.0.0.0 --auth 'team27:REPLACE_WITH_PASSWORD'
 hostname -I                                       # the server's addresses
 sudo ufw allow from 192.168.0.0/16 to any port 7860 proto tcp   # if ufw is on; adjust the range
 ```
 
-Other machines open `http://<server address>:7860` (the VPN interface's address over a VPN, e.g. Tailscale's `100.x.x.x`). The demo has no login of its own, so set `--auth` (or `IR_DEMO_AUTH=user:password`) whenever it is reachable from other machines. `--port` changes the port, `--share` adds a temporary public Gradio link. Run the long steps (01–05) inside tmux too.
+Other machines open `http://<server address>:7860` (the VPN interface's address over a VPN, e.g. Tailscale's `100.x.x.x`). Replace the example password. Enable Gradio login with `--auth` (or `IR_DEMO_AUTH=user:password`) whenever it is reachable from other machines. `--port` changes the port, `--share` adds a temporary public Gradio link. Run the long steps (01–05) inside tmux too.
 
 ### Tests and CI
 
@@ -133,7 +132,7 @@ python run.py                          # demo on http://127.0.0.1:7860
 python scripts/05_evaluate.py          # reproduces results/summary.csv
 ```
 
-The first search downloads the model weights from Hugging Face (about 1.5 GB with SigLIP, once).
+Model weights are downloaded from Hugging Face when first loaded, including during Demo warm-up.
 
 ## Why two tasks
 
@@ -329,7 +328,9 @@ For four categories the clean photos score far higher, which suggests the failur
 │   ├── revisited.py          # ROxford / RParis under the revisitop protocol
 │   └── demo.py               # demo logic (app/app.py is the UI)
 ├── scripts/                  # numbered offline steps 01-08, check_data.py, tune_ivfpq.py, diagnose.py, search.py, makezip.py
-├── app/                      # web demo
+├── run.py                    # one-terminal launcher for the API and UI
+├── app/                      # Gradio frontend and search API
+├── doc/                      # documentation, proposal, and historical plans
 ├── tests/                    # unit tests, smoke test (fake data), real-model tests (-m models)
 └── results/
     ├── summary.csv           # metrics, staged latency, index size, recall loss per set and configuration
@@ -396,7 +397,7 @@ The **Search** tab is the single-configuration view:
 - [ ] Week 3 (data): take and judge the phone photos
 - [x] Week 4 (evaluation): full 40,000-image experiments and the ROxford/RParis supplementary run
 - [x] Week 4 (analysis): IVF-PQ tuning and hard-query failure analysis
-- [ ] Week 4 (wrap-up): report and demo
+- [x] Week 4 (wrap-up): report and demo
 
 ## Team
 

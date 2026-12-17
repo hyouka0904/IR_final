@@ -12,7 +12,7 @@
 
 **Tech Stack:** Python 3.11+/3.12, numpy, FAISS (`IndexIVFPQ`, `IndexRefineFlat`), Pillow, pytest; Wikimedia Commons API through the existing showcase client.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-metrics-ivfpq-diagnosis-design.md`
+**Spec:** `doc/superpowers/specs/2026-12-04-metrics-ivfpq-diagnosis-design.md`
 
 ## Global Constraints
 

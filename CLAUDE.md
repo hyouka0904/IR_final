@@ -29,7 +29,7 @@ python scripts/05_evaluate.py [--experiments | --configs fusion+aqe clip@hnsw | 
 python scripts/06_pairs.py
 python scripts/07_judging.py pool|kappa|qrels
 python scripts/08_roxford.py
-python app/app.py [--host 0.0.0.0 --auth user:pass]
+python run.py  # starts the search API and Gradio; Ctrl+C stops both
 ```
 
 CI (`.github/workflows/ci.yml`) runs the syntax check, unit tests and smoke test on **ubuntu and windows**, installing only `requirements-ci.txt`.

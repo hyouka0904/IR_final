@@ -1,6 +1,12 @@
 # HANDOFF
 
-最後更新：2026-11-24（Windows CI 第二次失敗待查；交接）
+## 目前進度（2026-12-17）
+
+- 41,491 張圖庫的正式評估、IVF-PQ 調校與失敗分析已整理於[期末報告](../report.md)。重跑方式與數據位置見[實驗設計](experiment-design.md)。
+- Demo 的搜尋 API 與 Gradio 前端可用 `python run.py` 在同一終端機啟停。操作方式見[中文 README](README.zh-TW.md#demo)。
+- 手機照片評估待收集照片並由兩人獨立標註。CI 現行設定見 [GitHub Actions 工作流程](../.github/workflows/ci.yml)。
+
+以下記錄保留各階段當時的環境與結果。
 
 ## 任務目標
 
@@ -139,7 +145,7 @@
 - **新 branch**：伺服器正在用 `feat/zero-shot-search` 下載資料，避免中途改到它；新 branch 完成後再讓使用者切換。
 - **cache / data 不進 git**：沿用 zip 的 `.gitignore`。
 
-## 測試指令與結果
+## 匯入階段的測試指令與結果
 
 ```bash
 SP=/tmp/claude-1000/-home-user-projects-landmark-retrieval/f04e3a8f-3702-474e-8cc3-e040267ca451/scratchpad
@@ -153,7 +159,7 @@ PYTHONPATH=$SP/pylib:$SP/pylib_gr python3 -m pytest -q -p no:cacheprovider -m "n
 - 階段 2：181 passed（新增 `test_download.py`（本機 HTTP server：接續、過小 / 過大檔案、check-only、全 0 封存檔重試、圖片檢查）、`test_integrity.py`、test_data 的 boxes / Holidays / box query / gallery_path）。另以假的 HTTP server 跑完整的 `01_download.py --with-roxford`：全新下載 → 製造損壞（截斷的圖庫圖、空的 Holidays 圖、刪掉的 ROxford 圖、被截斷且已改名的標註 zip、截斷的 val JSON）→ `--check-only` 不改任何檔案 → 修復 → 再 check 全部完整、沒有 .part；`check_data.py` passed 22 / skipped 7 / failed 0。
 - 階段 1：162 passed（新增 `test_index_kinds.py`、`test_engine_rerank.py`、re-ranker 與 SearchRequest 的測試）。zip 附的真實 cache（2,000 張 CLIP / DINOv2 / pHash）跑 `04_build_index.py --index flat cluster ivfpq hnsw` 成功（IVF-PQ 0.68 MB vs flat 3.9 MB）。
 
-## 下一步
+## 2026-11-24 交接時的待辦（歷史紀錄）
 
 程式部分完成。需要使用者 / 真實環境做的：
 

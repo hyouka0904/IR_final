@@ -9,7 +9,7 @@
 
 系統不訓練、不 fine-tune 任何模型，所有元件都是預訓練的，任何照片都能直接查詢（zero-shot）。
 
-> **狀態：** 所有元件都已實作（2026 年 11 月）：CLIP、SigLIP、DINOv2、pHash；FAISS Flat、HW2 cluster pruning、IVF-PQ、HNSW；CLIP zero-shot 標籤建成 HW1 格式的倒排索引並用 HW2 的 BM25 計分、RRF 融合；alpha-QE、Rocchio、MMR；合成編輯、INRIA Holidays、框選查詢、手機照片人工標註與 Cohen's kappa、ROxford／RParis 補充實驗；Gradio demo、照片配對檢查、資料完整性檢查，以及在 Windows 與 Linux 上跑的 CI。[4 萬張圖庫的完整評估](../results/summary.csv)與 [ROxford／RParis 補充評估](../results/roxford/summary.csv)已完成。手機照片的人工標註仍待進行（見「時程」）。
+> **狀態：** 搜尋與評估功能已實作：CLIP、SigLIP、DINOv2、pHash；FAISS Flat、HW2 cluster pruning、IVF-PQ、HNSW；CLIP zero-shot 標籤建成 HW1 格式的倒排索引並用 HW2 的 BM25 計分、RRF 融合；alpha-QE、Rocchio、MMR；合成編輯、INRIA Holidays、框選查詢、手機照片人工標註與 Cohen's kappa、ROxford／RParis 補充實驗；Gradio demo、照片配對檢查、資料完整性檢查，以及在 Windows 與 Linux 上跑的 CI。[4 萬張圖庫的完整評估](../results/summary.csv)與 [ROxford／RParis 補充評估](../results/roxford/summary.csv)已完成。手機照片的人工標註仍待進行（見「時程」）。
 
 ## 目錄
 
@@ -28,13 +28,14 @@
   - [工程規範](#工程規範)
 - [Demo](#demo)
 - [時程](#時程)
+- [專案文件](#專案文件)
 - [團隊](#團隊)
 - [致謝](#致謝)
 - [授權](#授權)
 
 ## 快速開始
 
-預設設定跑完整規模：圖庫 41,491 張、語意查詢 1,000 張、相似查詢 1,000 張，外加 INRIA Holidays 的 1,491 張。想先快速試跑，可以把 `configs/default.yaml` 裡的 `data.*` 調成 2,000／200／200。只有抽 embedding（02、03、08）需要 GPU，檢索、評估和 demo 都可以在 CPU 上執行。
+預設設定跑完整規模：圖庫共 41,491 張（COCO 40,000 張與 INRIA Holidays 1,491 張），語意查詢與相似查詢各 1,000 張。想先快速試跑，可以把 `configs/default.yaml` 裡的 `data.*` 調成 2,000／200／200。步驟 02、03、08 支援 GPU 推論，檢索與評估可以在 CPU 上執行。
 
 ### 1. 建立環境
 
@@ -71,10 +72,9 @@ python scripts/04_build_index.py --index flat cluster ivfpq hnsw
 python scripts/05_evaluate.py            # 所有查詢集的交叉表
 python scripts/05_evaluate.py --experiments   # 消融、重排、索引比較
 python scripts/05_evaluate.py --rescore  # 用存好的 run 把 map@100_capped、p@10 補進舊結果
-python scripts/tune_ivfpq.py [--refine]  # IVF-PQ 參數掃描 -> results/ann_tuning/ivfpq_sweep.csv
+python scripts/tune_ivfpq.py --refine    # IVF-PQ 參數掃描 -> results/ann_tuning/ivfpq_sweep.csv
 python scripts/diagnose.py traits        # 困難查詢的特徵 -> results/diagnosis/（接著 probes、report）
 python scripts/06_pairs.py               # 照片配對檢查 -> results/pairs.csv
-python scripts/07_judging.py pool        # 手機照片：pool -> 標註 -> kappa -> qrels（見下方）
 python scripts/01_download.py --with-roxford && python scripts/08_roxford.py   # 補充實驗
 python scripts/search.py data/holidays/jpg/100000.jpg --task similar --index hnsw --rerank aqe mmr
 python run.py                            # 網頁 demo，開 http://127.0.0.1:7860
@@ -101,12 +101,12 @@ python run.py                            # 網頁 demo，開 http://127.0.0.1:78
 
 ```bash
 tmux new -s demo                                  # 登出後繼續執行（Ctrl+B 再按 D 離開）
-python run.py --host 0.0.0.0 --auth team27:<密碼>
+python run.py --host 0.0.0.0 --auth 'team27:請換成你的密碼'
 hostname -I                                       # 伺服器的 IP
 sudo ufw allow from 192.168.0.0/16 to any port 7860 proto tcp   # 有開 ufw 才需要；網段依實際環境修改
 ```
 
-其他電腦開 `http://<伺服器 IP>:7860`（走 VPN 時用 VPN 網卡的位址，例如 Tailscale 的 `100.x.x.x`）。demo 本身沒有登入保護，只要別台電腦連得到就請設 `--auth`（或環境變數 `IR_DEMO_AUTH=帳號:密碼`）。`--port` 換 port，`--share` 另外產生暫時的 Gradio 公開網址。01–05 這些耗時的步驟也建議在 tmux 裡跑。
+其他電腦開 `http://<伺服器 IP>:7860`（走 VPN 時用 VPN 網卡的位址，例如 Tailscale 的 `100.x.x.x`）。請替換範例密碼，並透過 `--auth`（或環境變數 `IR_DEMO_AUTH=帳號:密碼`）啟用 Gradio 登入。`--port` 換 port，`--share` 另外產生暫時的 Gradio 公開網址。01–05 這些耗時的步驟也建議在 tmux 裡跑。
 
 ### 測試與 CI
 
@@ -133,7 +133,7 @@ python run.py                          # demo，開 http://127.0.0.1:7860
 python scripts/05_evaluate.py          # 重現 results/summary.csv
 ```
 
-第一次搜尋會從 Hugging Face 下載模型權重（含 SigLIP 約 1.5 GB，只需一次）。
+首次載入模型時會從 Hugging Face 下載權重，啟動 Demo 的預熱也可能觸發下載。
 
 ## 為什麼分兩個任務
 
@@ -331,7 +331,9 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 │   ├── revisited.py          # ROxford／RParis（revisitop 官方協定）
 │   └── demo.py               # demo 邏輯（介面在 app/app.py）
 ├── scripts/                  # 依編號執行的離線步驟 01–08、check_data.py、tune_ivfpq.py、diagnose.py、search.py、makezip.py
-├── app/                      # 網頁 demo
+├── run.py                    # 在同一終端機啟停前後端
+├── app/                      # Gradio 前端與搜尋 API
+├── doc/                      # 專案文件、提案與歷史計畫
 ├── tests/                    # 單元測試、冒煙測試（假資料）、真實模型測試（-m models）
 └── results/
     ├── summary.csv           # 每個查詢集 × 設定的指標、分段延遲、索引大小、recall 損失
@@ -398,7 +400,14 @@ Demo 有兩個分頁，簡報時用**比較（Compare）**：
 - [ ] 第三週（資料）：拍攝並標註手機照片
 - [x] 第四週（評估）：4 萬張圖庫的完整實驗與 ROxford／RParis 補充實驗
 - [x] 第四週（分析）：IVF-PQ 調參與困難查詢的錯誤分析
-- [ ] 第四週（收尾）：報告與 demo
+- [x] 第四週（收尾）：報告與 demo
+
+## 專案文件
+
+- [期末報告](../report.md)與[實驗設計及重跑方式](experiment-design.md)
+- [交接與歷史紀錄](HANDOFF.md)
+- [課程提案](proposal.md)、[提案 PDF](team27_proposal.pdf)與[報告架構草稿](report-outline.md)
+- 歷史開發文件：[實作計畫](superpowers/plans/)與[設計規格](superpowers/specs/)
 
 ## 團隊
 
