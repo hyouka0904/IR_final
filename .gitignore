@@ -13,3 +13,5 @@ third_party/
 results/diagnosis/report.html
 data/diagnosis/
 .coverage
+
+.vscode/
