@@ -370,6 +370,8 @@ For four categories the clean photos score far higher, which suggests the failur
 
 ## Demo
 
+**Portable Windows x64 demo** — If you have `IR-Demo-Windows.zip`, use **Extract All** to a short writable path such as `C:\Demo`. Double-click **Start Demo.cmd** in the extracted folder. The default browser opens automatically. Keep the console open and press Ctrl+C there to stop. The package includes Python, CPU models, indexes and photos. Allow about 30 GB free for the archive and extracted copy together. Use exFAT or NTFS for USB transfer.
+
 **Start and stop both services from one terminal.** Run `python run.py` at the project root. The launcher generates a temporary API token, starts the search API as a subprocess on port 7861, waits for it to respond, then starts the Gradio frontend as a second subprocess at http://127.0.0.1:7860. Press Ctrl+C in the same terminal to stop both subprocesses. Use `python run.py --offline --no-warmup` for cached weights without preheating. Override ports with `--port 8080 --backend-port 8081`. Use the separate commands below only if you want to restart Gradio independently.
 
 ### Startup and persistent backend
