@@ -66,3 +66,13 @@ def test_write_zip_puts_everything_under_one_folder(tmp_path):
     with zipfile.ZipFile(out) as z:
         assert sorted(z.namelist()) == sorted(f"ir-project/{t}" for t in tracked)
         assert z.testzip() is None
+
+
+def test_exclude_packaging_scripts(tmp_path):
+    tools = ["scripts/makezip.py", "scripts/package_windows.py",
+             "scripts/portable.py", "scripts/Start Demo.cmd"]
+    for name in tools + ["run.py"]:
+        _touch(tmp_path, name)
+    for code_only in (True, False):
+        files = collect_files(tmp_path, CFG, tools + ["run.py"], code_only)
+        assert [name for _, name in files] == ["run.py"]

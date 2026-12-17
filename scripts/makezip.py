@@ -8,7 +8,7 @@ Full pack = git files (tracked + new, not ignored) plus what the pipeline would 
 download or recompute: the COCO manifests, the gallery images listed in gallery.json, the val
 images, instances_val2017.json, the label lists, the photo pairs, cache/ (embeddings, FAISS
 indexes, tag indexes) and results/per_query/ (hard-queries panel).
-Left out: .venv (rebuild with pip), demo photos in data/user/, instances_train2017.json
+Left out: packaging scripts, .venv (rebuild with pip), demo photos in data/user/, instances_train2017.json
 (449 MB, only 01_download needs it), results/runs/ (05_evaluate rewrites it), the homework zips.
 """
 import argparse
@@ -45,7 +45,10 @@ def collect_files(root: Path, cfg: dict, tracked: list[str],
                   code_only: bool) -> list[tuple[Path, str]]:
     """(source path, name inside the zip) for every file to pack, sorted, no duplicates."""
     root = Path(root)
-    names = set(tracked)
+    names = set(tracked) - {
+        "scripts/makezip.py", "scripts/package_windows.py",
+        "scripts/portable.py", "scripts/Start Demo.cmd",
+    }
     if not code_only:
         data = cfg["paths"]["data"]
         names |= {f"{data}/gallery.json", f"{data}/queries_semantic.json",
