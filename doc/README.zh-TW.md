@@ -137,7 +137,7 @@ python scripts/05_evaluate.py          # 重現 results/summary.csv
 
 ### 打包離線 Demo 給講台電腦
 
-在已完成資料與索引準備的 Windows x64 電腦上，使用專案原本的 Python 環境執行：
+若已有 `IR-Demo-Windows.zip`，請直接參閱 [Demo](#demo)。若要另外製作 `IR-Demo-Windows-x64-YYYYMMDD.zip`，請在備妥資料與索引的 Windows x64 電腦上執行下列指令。
 
 ```powershell
 python -m pip install uv
@@ -146,7 +146,7 @@ python util/pack_demo.py
 
 打包時需要上網取得獨立 Python 和 CPU 依賴。程式會沿用已準備好的圖庫、索引與本機模型權重，離線驗證權重，再把 ZIP 寫到 Git 忽略的 `dist/`。可先用 `python util/pack_demo.py --check` 檢查打包素材。
 
-在講台電腦完整解壓縮到簡短且可寫的路徑，例如 `C:\Demo`。雙擊 `Start Demo.cmd`，等終端機顯示服務就緒後，用瀏覽器開啟 `http://127.0.0.1:7860`。在同一個終端機按 Ctrl+C 就會關閉前後端。Demo 使用壓縮檔內附的 Python 和權重在 CPU 執行。壓縮檔有數 GB，而且 CPU 第一次搜尋可能較慢，請在報告前用講台的 Windows x64 電腦試跑一次。
+使用這份帶日期的壓縮檔時，請完整解壓縮到簡短且可寫的路徑，例如 `C:\Demo`。雙擊 `Start Demo.cmd`，等終端機顯示服務就緒後，用瀏覽器開啟 `http://127.0.0.1:7860`。在同一個終端機按 Ctrl+C 就會關閉前後端。Demo 使用壓縮檔內附的 Python 和權重在 CPU 執行。壓縮檔有數 GB，而且 CPU 第一次搜尋可能較慢，請在報告前用講台的 Windows x64 電腦試跑一次。
 
 ## 為什麼分兩個任務
 
@@ -290,7 +290,7 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 
 **照片配對**（`scripts/06_pairs.py`、`results/pairs.csv`）。目前先用 20 組合成配對（COCO val 的原圖加進圖庫，經過裁切 0.6＋旋轉＋調色＋JPEG 壓縮的版本當查詢）。配對的另一張排第 1／進前 10 的組數（語意任務；相似任務的組數相同）：CLIP 16/20、18/20，SigLIP 14/20、16/20，DINOv2 17/20、19/20，融合 8/20、15/20，標籤 BM25 2/20、8/20，pHash 0/20、0/20。之後真的用手機拍的配對放到 `data/pairs/<名稱>/`，跑法一樣。
 
-**資料洩漏說明。** 語意任務的正確答案來自 COCO 類別，所以標籤詞彙裡有 COCO 的 80 個類別名稱，會讓標籤這條線占便宜。`_nococo` 那幾列拿掉了只出現在 COCO 的詞，並用較小的詞彙重新幫圖庫貼標籤（971 → 955 個詞）。80 個 COCO 類別名稱裡只拿掉了 16 個，其餘 64 個在 Open Images 或 Places365 裡有一模一樣的詞，所以都還在。這個消融實驗只拿掉了一小部分優勢，它顯示的小差距（標籤 nDCG@10 0.6609 → 0.6605，融合 0.6841 → 0.6836）只是洩漏程度的下限，不能當成洩漏的大小。
+**資料洩漏說明。** 語意任務的正確答案來自 COCO 類別，所以標籤詞彙裡有 COCO 的 80 個類別名稱，會讓標籤這條線占便宜。`_nococo` 那幾列拿掉了只出現在 COCO 的詞，並用較小的詞彙重新幫圖庫貼標籤（971 → 955 個詞）。80 個 COCO 類別名稱裡只拿掉了 16 個，其餘 64 個在 Open Images 或 Places365 裡有一模一樣的詞，所以都還在。這個消融實驗只拿掉了一小部分優勢，它顯示的小差距（標籤 nDCG@10 0.6610 → 0.6603，融合 0.6840 → 0.6837）只是洩漏程度的下限，不能當成洩漏的大小。
 
 ### 困難查詢
 
@@ -368,6 +368,8 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 
 ## Demo
 
+**Windows x64 離線展示包**　將 `IR-Demo-Windows.zip` 完整解壓縮到可寫入的短路徑，例如 `C:\Demo`，雙擊 `Start Demo.cmd`。瀏覽器會自動開啟，連接埠由程式選定。若未開啟，請使用終端機顯示的 Demo address。保留終端機視窗，按 Ctrl+C 結束。包內含 Python、CPU 模型、索引與照片。壓縮檔與解壓後的檔案合計建議預留 30 GB，使用 USB 時請選 exFAT 或 NTFS。
+
 **在同一個終端機啟停前後端。** 在專案根目錄執行 `python run.py`。啟動器會產生暫時的連線密鑰，先啟動搜尋 API 子程序（7861），確認後端回應後再啟動 Gradio 前端子程序。用瀏覽器開啟 http://127.0.0.1:7860，在原終端機按 Ctrl+C 就會關閉兩個子程序。可加 `--offline` 使用本機模型權重、`--no-warmup` 關閉預熱，或加 `--port 8080 --backend-port 8081` 更換連接埠。需要單獨重啟前端時，可使用下方雙終端機模式。
 
 ### 啟動與常駐後端
@@ -418,7 +420,7 @@ Demo 有兩個分頁，簡報時用**比較（Compare）**：
 ## 專案文件
 
 - [期末報告](../report.md)與[實驗設計及重跑方式](experiment-design.md)
-- [交接與歷史紀錄](HANDOFF.md)
+- [目前交接](../HANDOFF.md)與[歷史紀錄](HANDOFF.md)
 - [課程提案](proposal.md)、[提案 PDF](team27_proposal.pdf)與[報告架構草稿](report-outline.md)
 - 歷史開發文件：[實作計畫](superpowers/plans/)與[設計規格](superpowers/specs/)
 

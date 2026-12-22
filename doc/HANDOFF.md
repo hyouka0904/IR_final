@@ -1,12 +1,6 @@
-# HANDOFF
+# 歷史交接紀錄
 
-## 目前進度（2026-12-17）
-
-- 41,491 張圖庫的正式評估、IVF-PQ 調校與失敗分析已整理於[期末報告](../report.md)。重跑方式與數據位置見[實驗設計](experiment-design.md)。
-- Demo 的搜尋 API 與 Gradio 前端可用 `python run.py` 在同一終端機啟停。操作方式見[中文 README](README.zh-TW.md#demo)。
-- 手機照片評估待收集照片並由兩人獨立標註。CI 現行設定見 [GitHub Actions 工作流程](../.github/workflows/ci.yml)。
-
-以下記錄保留各階段當時的環境與結果。
+目前進度與待辦請見[專案交接](../HANDOFF.md)。下列環境、指令和結果保留各階段當時的狀態。
 
 ## 任務目標
 

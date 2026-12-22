@@ -141,7 +141,7 @@ Model weights are downloaded from Hugging Face when first loaded, including duri
 
 ### Offline demo for a presentation PC
 
-Build on the prepared Windows x64 machine, in the Python environment used for the project:
+For the existing `IR-Demo-Windows.zip`, follow the [portable demo instructions](#demo). To build a separate `IR-Demo-Windows-x64-YYYYMMDD.zip`, run these commands on the prepared Windows x64 machine, in the Python environment used for the project:
 
 ```powershell
 python -m pip install uv
@@ -150,7 +150,7 @@ python util/pack_demo.py
 
 Building needs internet for the standalone Python runtime and CPU wheels. The packer reuses the prepared gallery, indexes and local model weights, checks the packaged weights offline, then writes a ZIP to the Git-ignored `dist/` directory. Use `--check` to check that the input files are available before building.
 
-On the presentation PC, extract the entire ZIP to a short, writable path such as `C:\Demo`. Double-click `Start Demo.cmd` and open `http://127.0.0.1:7860` when the terminal shows that the service is ready. Press Ctrl+C in that terminal to stop both services. The demo runs on CPU with its bundled Python and weights. Try it on the target Windows x64 PC before presenting, since the archive is several GB and the first search may take longer on CPU.
+For this dated build, extract the entire ZIP to a short, writable path such as `C:\Demo`. Double-click `Start Demo.cmd` and open `http://127.0.0.1:7860` when the terminal shows that the service is ready. Press Ctrl+C in that terminal to stop both services. The demo runs on CPU with its bundled Python and weights. Try it on the target Windows x64 PC before presenting, since the archive is several GB and the first search may take longer on CPU.
 
 ## Why two tasks
 
@@ -294,7 +294,7 @@ The old IVF-PQ row quotes `recall_loss@10` and size from the team's committed `r
 
 **Photo pairs** (`scripts/06_pairs.py`, `results/pairs.csv`). 20 synthetic pairs for now (a COCO val image joins the gallery; its crop 0.6 + rotation + color + JPEG edit is the query). Partner at rank 1 / in the top 10 (semantic task; the similar task gives the same counts): CLIP 16/20 · 18/20, SigLIP 14/20 · 16/20, DINOv2 17/20 · 19/20, fusion 8/20 · 15/20, tag BM25 2/20 · 8/20, pHash 0/20 · 0/20. Real phone-photo pairs go in `data/pairs/<name>/` and run the same way.
 
-**Leakage note.** The semantic ground truth comes from COCO categories, so having the 80 COCO class names in the tag vocabulary gives the tag line a head start. The `_nococo` rows drop every term that comes only from COCO and re-tag the gallery over the smaller vocabulary (971 → 955 terms). Only 16 of the 80 COCO names go; the other 64 survive word for word through Open Images or Places365. So the ablation removes only a small part of the head start, and the small gap it shows (tags nDCG@10 0.6609 → 0.6605, fusion 0.6841 → 0.6836) is a lower bound on the leakage, not a measure of it.
+**Leakage note.** The semantic ground truth comes from COCO categories, so having the 80 COCO class names in the tag vocabulary gives the tag line a head start. The `_nococo` rows drop every term that comes only from COCO and re-tag the gallery over the smaller vocabulary (971 → 955 terms). Only 16 of the 80 COCO names go; the other 64 survive word for word through Open Images or Places365. So the ablation removes only a small part of the head start, and the small gap it shows (tags nDCG@10 0.6610 → 0.6603, fusion 0.6840 → 0.6837) is a lower bound on the leakage, not a measure of it.
 
 ### Hard queries
 
@@ -370,7 +370,7 @@ For four categories the clean photos score far higher, which suggests the failur
 
 ## Demo
 
-**Portable Windows x64 demo** — If you have `IR-Demo-Windows.zip`, use **Extract All** to a short writable path such as `C:\Demo`. Double-click **Start Demo.cmd** in the extracted folder. The default browser opens automatically. Keep the console open and press Ctrl+C there to stop. The package includes Python, CPU models, indexes and photos. Allow about 30 GB free for the archive and extracted copy together. Use exFAT or NTFS for USB transfer.
+**Portable Windows x64 demo** — If you have `IR-Demo-Windows.zip`, use **Extract All** to a short writable path such as `C:\Demo`. Double-click **Start Demo.cmd** in the extracted folder. The browser opens automatically on a dynamically selected port. If needed, use the Demo address printed in the console. Keep the console open and press Ctrl+C there to stop. The package includes Python, CPU models, indexes and photos. Allow about 30 GB free for the archive and extracted copy together. Use exFAT or NTFS for USB transfer.
 
 **Start and stop both services from one terminal.** Run `python run.py` at the project root. The launcher generates a temporary API token, starts the search API as a subprocess on port 7861, waits for it to respond, then starts the Gradio frontend as a second subprocess at http://127.0.0.1:7860. Press Ctrl+C in the same terminal to stop both subprocesses. Use `python run.py --offline --no-warmup` for cached weights without preheating. Override ports with `--port 8080 --backend-port 8081`. Use the separate commands below only if you want to restart Gradio independently.
 
