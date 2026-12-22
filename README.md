@@ -376,7 +376,7 @@ For four categories the clean photos score far higher, which suggests the failur
 
 ### Startup and persistent backend
 
-The existing single-process command `python app/app.py` still works. It prepares the gallery path cache (`cache/demo/locations-v1.json`, invalidated by the gallery manifest hash) in parallel with a single warm-up inference for the default semantic model. Use `--no-warmup` to conserve memory. User vectors are restored in groups of 64. Each tagger and BM25 index loads on first use, including any photos added before that point. A tags-only gallery also needs its postings to check IDs on insertion. The first request for a new configuration may take longer.
+The existing single-process command `python app/app.py` still works. It prepares the gallery path cache (`cache/demo/locations-v1.json`, invalidated by the gallery manifest hash) in parallel with a single warm-up inference for the default semantic model. Use `--no-warmup` to conserve memory. User vectors are restored in groups of 64. Approximate vector indexes, taggers and BM25 indexes load on first use and include previously added photos. A tags-only gallery also needs its postings to check IDs on insertion. The first request for a new configuration may take longer.
 
 To avoid model downloads, first run `python -m app.backend --check-weights` from the project root. This tests CLIP, SigLIP and DINOv2 with one image each using the local Hugging Face cache. If a model is missing, run the normal online setup for that model. Use `python run.py --offline` after verification. This flag controls Hugging Face model access only.
 
@@ -418,6 +418,10 @@ The **Search** tab is the single-configuration view:
 - [x] Week 4 (evaluation): full 40,000-image experiments and the ROxford/RParis supplementary run
 - [x] Week 4 (analysis): IVF-PQ tuning and hard-query failure analysis
 - [x] Week 4 (wrap-up): report and demo
+
+## Project documents
+
+[Presentation](IR_Final_Presentation.pptx), [report](report.md) and [experiment design](doc/experiment-design.md)
 
 ## Team
 

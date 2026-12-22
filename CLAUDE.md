@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Zero-shot image-to-image search engine (IR course final project, team 27). One gallery (COCO train2017 subset + INRIA Holidays), two tasks: **semantic** (same kind of thing: CLIP / SigLIP kNN, CLIP zero-shot tags + BM25, RRF fusion) and **similar** (same picture or scene: DINOv2 kNN, pHash Hamming). Nothing is trained; every model is pre-trained. `README.md` and `doc/README.zh-TW.md` are kept in sync: change both. Keep current decisions, checks and next steps in `HANDOFF.md` in Traditional Chinese. See `doc/HANDOFF.md` for historical server-run notes.
+Zero-shot image-to-image search engine (IR course final project, team 27). One gallery (COCO train2017 subset + INRIA Holidays), two tasks: **semantic** (same kind of thing: CLIP / SigLIP kNN, CLIP zero-shot tags + BM25, RRF fusion) and **similar** (same picture or scene: DINOv2 kNN, pHash Hamming). Nothing is trained; every model is pre-trained. `README.md` and `doc/README.zh-TW.md` are kept in sync: change both. Maintain `HANDOFF.md` in Traditional Chinese as a current snapshot of progress, constraints, verification gaps, reproducible failures and next steps. Replace obsolete details instead of appending a log. Document features in the relevant project files.
 
 ## Commands
 

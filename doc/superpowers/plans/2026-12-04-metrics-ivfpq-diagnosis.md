@@ -25,7 +25,7 @@
 - Box areas are always bounding-box `w × h` / image area, never the segmentation `area` field; crowd boxes excluded (as `load_coco_instances` already does).
 - Old numbers stay readable: `results/archive/summary_2026-11-30_committed.csv` (HEAD) and `results/archive/summary_2026-12-04_before_tuning.csv` (working tree) are written before any rescore or rerun.
 - Text I/O with `encoding="utf-8"`; paths via `pathlib`, stored `.as_posix()`.
-- README.md and README.zh-TW.md change together; HANDOFF.md gets a Traditional Chinese entry.
+- README.md and README.zh-TW.md change together.
 - **No commits.** The user commits; this repo is on `main`. Each task ends with a green unit suite instead of a commit.
 - Test command: `.venv/Scripts/python -m pytest -q -m "not models and not smoke"`; smoke: `-m smoke`.
 
@@ -300,10 +300,10 @@ Expected: ≈50 probe photos × 4 reps in `probes.csv`; `report.html` opens in t
 
 ---
 
-### Task 7: READMEs and HANDOFF
+### Task 7: READMEs
 
 **Files:**
-- Modify: `README.md`, `README.zh-TW.md`, `HANDOFF.md`
+- Modify: `README.md`, `README.zh-TW.md`
 
 - [ ] **Step 1: README results (both languages, same tables).**
   - "Results so far" on the 40k numbers from `results/summary.csv`, with `map@100_capped` and `p@10` next to `ndcg@10` and `map`; one paragraph on why mAP alone is not used at 40k (R median 1,711, ceiling 100/R).
@@ -313,8 +313,6 @@ Expected: ≈50 probe photos × 4 reps in `probes.csv`; `report.html` opens in t
   - A short "Hard queries" section: the trait comparison headline, the probe finding, and pointers to `results/diagnosis/`.
   - Commands block and "Project layout": `scripts/tune_ivfpq.py`, `scripts/diagnose.py`, `scripts/showcase.py`, `05_evaluate.py --rescore`.
 
-- [ ] **Step 2: HANDOFF.md entry** (Traditional Chinese, dated 2026-12-04): what changed, the chosen IVF-PQ settings and why, the diagnosis findings, the archived summaries, next steps (demo prep and the phone study are the team's).
-
-- [ ] **Step 3: Final check**
+- [ ] **Step 2: Final check**
 
 Run: `.venv/Scripts/python -m compileall -q app scripts src tests`, the unit suite, the smoke test, and `scripts/check_data.py`. Expected: all pass. Then show the user `git status` and a proposed commit split (one commit per task, Conventional Commits); commit only on their go-ahead.

@@ -374,7 +374,7 @@ run 與 qrels 以 TREC 格式輸出；指標本身是用 Python 依 `trec_eval` 
 
 ### 啟動與常駐後端
 
-原本的 `python app/app.py` 仍可單獨使用。啟動時會平行準備圖庫路徑快取與預設語意模型。路徑快取存放於 `cache/demo/locations-v1.json`，圖庫清單內容改變時自動重建。預熱只對預設模型執行一次推論，可加 `--no-warmup` 關閉。使用者向量每 64 張一批還原。Tagger 和 BM25 各版本首次使用時載入，並補入先前新增的照片。只有標籤索引時，新增或還原照片也需要載入倒排表檢查 ID。第一次選用新配置時可能需要多等一下。
+原本的 `python app/app.py` 仍可單獨使用。啟動時會平行準備圖庫路徑快取與預設語意模型。路徑快取存放於 `cache/demo/locations-v1.json`，圖庫清單內容改變時自動重建。預熱只對預設模型執行一次推論，可加 `--no-warmup` 關閉。使用者向量每 64 張一批還原。近似向量索引、Tagger 和 BM25 索引在首次使用時載入，並補入先前新增的照片。只有標籤索引時，新增或還原照片也需要載入倒排表檢查 ID。第一次選用新配置時可能需要多等一下。
 
 若要離線載入權重，先在專案根目錄執行 `python -m app.backend --check-weights`。程式會用本機 Hugging Face 快取逐一測試 CLIP、SigLIP、DINOv2，每個模型各做一次推論。缺少權重時先連網補齊，通過後可用 `python run.py --offline`。這個選項只控制 Hugging Face 模型存取。
 
@@ -420,7 +420,7 @@ Demo 有兩個分頁，簡報時用**比較（Compare）**：
 ## 專案文件
 
 - [期末報告](../report.md)與[實驗設計及重跑方式](experiment-design.md)
-- [目前交接](../HANDOFF.md)與[歷史紀錄](HANDOFF.md)
+- [期末簡報](../IR_Final_Presentation.pptx)
 - [課程提案](proposal.md)、[提案 PDF](team27_proposal.pdf)與[報告架構草稿](report-outline.md)
 - 歷史開發文件：[實作計畫](superpowers/plans/)與[設計規格](superpowers/specs/)
 
