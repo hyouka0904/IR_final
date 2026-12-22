@@ -6,7 +6,8 @@
 
 ## 展示前要確認的事項
 
-- **簡報**　直接修改 [PPTX](IR_Final_Presentation.pptx)，再匯出覆蓋[同名 PDF](IR_Final_Presentation.pdf)，避免留下不同版本。兩份均為 29 頁。PDF 已用 LibreOffice 匯出並以 Poppler 渲染全部頁面，核對第 3、6、9、10 頁。PPTX 尚未在 PowerPoint 實機放映。
+- **簡報**　直接修改 [PPTX](IR_Final_Presentation.pptx)，再匯出覆蓋[同名 PDF](IR_Final_Presentation.pdf)，避免留下不同版本。兩份均為 32 頁，第 32 頁是備用頁。目前的 PDF 與 PPTX 以腳本同步修改，不是由 PPTX 匯出；已核對兩份文字一致，並檢查第 24–32 頁畫面。PPTX 尚未在 PowerPoint 實機放映。
+- **水壺示範**　第 25–28 頁的水壺照片只加在另外建立的測試圖庫，預設圖庫和離線包都沒有。要現場重做，需先在 Demo 上傳 5 張水壺照片到圖庫。
 - **離線包**　保留本機的 `IR-Demo-Windows.zip`（13.66 GB）。Git 不包含此檔，換機要另外複製。請依[離線展示說明](doc/README.zh-TW.md#demo)使用啟動器顯示的網址，不要假定連接埠是 7860。
 - **已驗證範圍**　在離線設定下執行 `Start Demo.cmd`，透過 Gradio API 測試語意搜尋（Fusion、SigLIP、CLIP）和相似搜尋（DINOv2），各回傳 10 張，40 次圖片請求均成功。沙箱曾阻擋本機通訊，若遇到通訊端權限錯誤，先確認環境允許前後端透過 localhost 連線。
 - **仍待驗證**　在講台電腦實體斷網後啟動，從瀏覽器上傳照片，分別執行兩種搜尋，確認結果圖片可見。上述 API 測試未涵蓋此情境。
